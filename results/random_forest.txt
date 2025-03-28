@@ -1,0 +1,43 @@
+Accuracy: 0.7491039426523297
+Classification Report:
+              precision    recall  f1-score   support
+
+           0       0.82      0.82      0.82       198
+           1       0.57      0.57      0.57        81
+
+    accuracy                           0.75       279
+   macro avg       0.70      0.70      0.70       279
+weighted avg       0.75      0.75      0.75       279
+
+Confusion Matrix:
+[[163  35]
+ [ 35  46]]
+lateral_ventricle_left_z-score_scaled_gradient 0.06248992887299486
+supratentorial_ventricle_z-score_scaled_gradient 0.05889564470306941
+hippocampus_right_z-score_scaled_gradient 0.055709038532591515
+lateral_ventricle_right_z-score_scaled_gradient 0.05399756758155952
+hippocampus_left_z-score_scaled_gradient 0.04324442315649888
+third_ventricle_z-score_scaled_gradient 0.03915057638642549
+gray_matter_temporal_left_z-score_scaled_gradient 0.03871895179360008
+gray_matter_occipital_right_z-score_scaled_gradient 0.03823208510744266
+gray_matter_insula_left_z-score_scaled_gradient 0.03459316694522351
+fourth_ventricle_z-score_scaled_gradient 0.034154968945616544
+white_matter_z-score_scaled_gradient 0.03312466970893209
+gray_matter_temporal_right_z-score_scaled_gradient 0.03196747816221139
+gray_matter_insula_right_z-score_scaled_gradient 0.03074246547833996
+gray_matter_occipital_left_z-score_scaled_gradient 0.030504087533499362
+gray_matter_parietal_right_z-score_scaled_gradient 0.030064892954338073
+gray_matter_cerebrum_left_z-score_scaled_gradient 0.029994159375914764
+gray_matter_frontal_right_z-score_scaled_gradient 0.029541654094692407
+gray_matter_gyrus_cinguli_left_z-score_scaled_gradient 0.02944209362708751
+gray_matter_gyrus_cinguli_right_z-score_scaled_gradient 0.02901045907450057
+gray_matter_z-score_scaled_gradient 0.02839973543909499
+gray_matter_cerebellum_left_z-score_scaled_gradient 0.028061937435408794
+brainstem_pons_z-score_scaled_gradient 0.02805638824692325
+gray_matter_parietal_left_z-score_scaled_gradient 0.027297973255256694
+brain_total_z-score_scaled_gradient 0.026525905563866473
+gray_matter_frontal_left_z-score_scaled_gradient 0.026158659302063784
+gray_matter_cerebellum_right_z-score_scaled_gradient 0.02569744178500761
+cerebellum_total_z-score_scaled_gradient 0.02567934339290961
+brainstem_midbrain_z-score_scaled_gradient 0.025440384296102007
+gray_matter_cerebrum_right_z-score_scaled_gradient 0.025103919248828307
