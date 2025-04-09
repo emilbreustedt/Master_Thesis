@@ -2,7 +2,7 @@ import pandas as pd
 import os
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import GridSearchCV
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, roc_auc_score
 
 data_path = os.path.join("..", "data", "smci-pmci-data_two-seeds")
 
@@ -11,8 +11,8 @@ train_df = pd.read_csv(os.path.join(data_path, 'seed-366-ADNI-train_bound-qc.csv
 test_df = pd.read_csv(os.path.join(data_path, 'seed-366-ADNI-test_bound-qc.csv'))
 
 # Identify columns that end with 'z-score_scaled_gradient'
-z_score_columns_train = [col for col in train_df.columns if col.endswith('z-score_scaled_gradient')]
-z_score_columns_test = [col for col in test_df.columns if col.endswith('z-score_scaled_gradient')]
+z_score_columns_train = [col for col in train_df.columns if col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')]
+z_score_columns_test = [col for col in test_df.columns if col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')] 
 
 # Extract these columns from both dataframes
 train_features = train_df[z_score_columns_train]
@@ -57,6 +57,7 @@ conf_matrix = confusion_matrix(test_labels, predictions)
 
 # Print the results
 print(f"Accuracy: {accuracy}")
+print(f"AUC: {roc_auc_score(test_labels, predictions)}")
 print("Classification Report:")
 print(report)
 print("Confusion Matrix:")

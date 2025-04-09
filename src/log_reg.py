@@ -3,17 +3,17 @@ import os
 import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import GridSearchCV
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix, roc_auc_score
 
 data_path = os.path.join("..", "data", "smci-pmci-data_two-seeds")
 
 # Load the CSV files into dataframes
-train_df = pd.read_csv(os.path.join(data_path, 'seed-366-ADNI-train_bound-qc.csv'))
-test_df = pd.read_csv(os.path.join(data_path, 'seed-366-ADNI-test_bound-qc.csv'))
+train_df = pd.read_csv(os.path.join(data_path, 'seed-366-ADNI-train_bound-no-qc.csv'))
+test_df = pd.read_csv(os.path.join(data_path, 'seed-366-ADNI-test_bound-no-qc.csv'))
 
 # Identify columns that end with 'z-score_scaled_gradient'
-z_score_columns_train = [col for col in train_df.columns if col.endswith('z-score_scaled_gradient')]
-z_score_columns_test = [col for col in test_df.columns if col.endswith('z-score_scaled_gradient')]
+z_score_columns_train = [col for col in train_df.columns if col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')]
+z_score_columns_test = [col for col in test_df.columns if col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')] 
 
 # Extract these columns from both dataframes
 train_features = train_df[z_score_columns_train]
@@ -43,12 +43,12 @@ grid_search = GridSearchCV(estimator=model, param_grid=param_grid,
                            cv=5, n_jobs=-1, verbose=2, scoring='accuracy')
 
 # Fit GridSearchCV to the training data
-# grid_search.fit(train_features, train_labels)
+grid_search.fit(train_features, train_labels)
 
 # Train the final model with the best parameters
-# model = grid_search.best_estimator_
+model = grid_search.best_estimator_
 
-model.fit(train_features, train_labels)
+#model.fit(train_features, train_labels)
 
 # Make predictions on the test set
 predictions = model.predict(test_features)
@@ -60,6 +60,7 @@ conf_matrix = confusion_matrix(test_labels, predictions)
 
 # Print the results
 print(f"Accuracy: {accuracy}")
+print(f"AUC: {roc_auc_score(test_labels, predictions)}")
 print("Classification Report:")
 print(report)
 print("Confusion Matrix:")

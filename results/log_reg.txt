@@ -1,43 +1,74 @@
-Accuracy: 0.7849462365591398
+Accuracy: 0.8781362007168458
 Classification Report:
               precision    recall  f1-score   support
 
-           0       0.84      0.86      0.85       198
-           1       0.64      0.59      0.62        81
+           0       0.95      0.88      0.91       198
+           1       0.75      0.88      0.81        81
 
-    accuracy                           0.78       279
-   macro avg       0.74      0.73      0.73       279
-weighted avg       0.78      0.78      0.78       279
+    accuracy                           0.88       279
+   macro avg       0.85      0.88      0.86       279
+weighted avg       0.89      0.88      0.88       279
 
 Confusion Matrix:
-[[171  27]
- [ 33  48]]
-gray_matter_occipital_right_z-score_scaled_gradient 0.2548590812325846
-cerebellum_total_z-score_scaled_gradient 0.2511862924062915
-lateral_ventricle_left_z-score_scaled_gradient 0.24137920262165197
-supratentorial_ventricle_z-score_scaled_gradient 0.22746790639187783
-lateral_ventricle_right_z-score_scaled_gradient 0.20736979898847205
-brain_total_z-score_scaled_gradient 0.186231968862557
-white_matter_z-score_scaled_gradient 0.12198386742572823
-gray_matter_frontal_right_z-score_scaled_gradient 0.11161877406773227
-gray_matter_cerebellum_left_z-score_scaled_gradient 0.10011875275439985
-brainstem_pons_z-score_scaled_gradient 0.08796590817419256
-gray_matter_frontal_left_z-score_scaled_gradient 0.07283839949010922
-gray_matter_z-score_scaled_gradient 0.044973513644222654
-gray_matter_gyrus_cinguli_right_z-score_scaled_gradient 0.04450262669370499
-gray_matter_cerebrum_right_z-score_scaled_gradient 0.042621085435421306
-gray_matter_occipital_left_z-score_scaled_gradient 0.029841004400751863
-brainstem_midbrain_z-score_scaled_gradient 0.019645961713314675
-third_ventricle_z-score_scaled_gradient -0.05801149100194778
-gray_matter_cerebrum_left_z-score_scaled_gradient -0.06881446149078595
-gray_matter_insula_right_z-score_scaled_gradient -0.0787926782893499
-gray_matter_insula_left_z-score_scaled_gradient -0.09115293465287112
-gray_matter_gyrus_cinguli_left_z-score_scaled_gradient -0.09874934337582232
-gray_matter_parietal_left_z-score_scaled_gradient -0.11173007420268923
-gray_matter_temporal_right_z-score_scaled_gradient -0.16474044617887065
-fourth_ventricle_z-score_scaled_gradient -0.1715873089744266
-gray_matter_parietal_right_z-score_scaled_gradient -0.1898628293163687
-gray_matter_cerebellum_right_z-score_scaled_gradient -0.19254432571075936
-hippocampus_left_z-score_scaled_gradient -0.2359729253098385
-gray_matter_temporal_left_z-score_scaled_gradient -0.2760653248816369
-hippocampus_right_z-score_scaled_gradient -0.35288524046788355
+[[174  24]
+ [ 10  71]]
+gray_matter_insula_left_z-score_out 0.43676902192416966
+gray_matter_occipital_left_z-score_out 0.3903119067515045
+gray_matter_frontal_right_z-score_out 0.383773115727088
+gray_matter_cerebellum_left_z-score_out 0.17400951092063324
+gray_matter_gyrus_cinguli_right_z-score_out 0.15679411166626261
+lateral_ventricle_right_z-score_out 0.1527573635510489
+gray_matter_cerebellum_right_z-score_out 0.05104364337987935
+gray_matter_occipital_right_z-score_scaled_gradient 0.050935594178053704
+brain_total_z-score_scaled_gradient 0.03768380547319708
+gray_matter_frontal_left_z-score_scaled_gradient 0.03456824841171997
+lateral_ventricle_right_z-score_scaled_gradient 0.03159337312118441
+brainstem_pons_z-score_out 0.03113902686564747
+supratentorial_ventricle_z-score_scaled_gradient 0.02982077524426
+white_matter_z-score_scaled_gradient 0.029240328023250214
+lateral_ventricle_left_z-score_scaled_gradient 0.026715760596871897
+gray_matter_frontal_right_z-score_scaled_gradient 0.025106721417556356
+third_ventricle_z-score_scaled_gradient 0.021585377705075775
+cerebellum_total_z-score_out 0.01745672626946092
+cerebellum_total_z-score_scaled_gradient 0.016825892884563348
+gray_matter_occipital_left_z-score_scaled_gradient 0.014397392569021745
+brainstem_pons_z-score_scaled_gradient 0.009268733291571674
+gray_matter_z-score_scaled_gradient 0.006703570238714185
+gray_matter_cerebellum_left_z-score_scaled_gradient 0.006647550755849771
+brainstem_midbrain_z-score_scaled_gradient 0.004462145186463971
+supratentorial_ventricle_z-score_out 0.0006203872263586816
+gray_matter_parietal_left_z-score_scaled_gradient 0.0004576570246942103
+gray_matter_cerebrum_left_z-score_scaled_gradient -0.0016454234124841478
+gray_matter_insula_right_z-score_scaled_gradient -0.001757835702458971
+gray_matter_cerebellum_right_z-score_scaled_gradient -0.0035393385310913605
+gray_matter_cerebrum_right_z-score_scaled_gradient -0.008673007350316968
+gray_matter_cerebrum_right_z-score_out -0.023793176669261572
+fourth_ventricle_z-score_scaled_gradient -0.03285510842923019
+gray_matter_temporal_left_z-score_scaled_gradient -0.035168731855333764
+gray_matter_gyrus_cinguli_left_z-score_scaled_gradient -0.03586393850180643
+gray_matter_gyrus_cinguli_right_z-score_scaled_gradient -0.03747666042577392
+gray_matter_z-score_out -0.039191544737207304
+hippocampus_left_z-score_scaled_gradient -0.047362818745043674
+gray_matter_parietal_right_z-score_scaled_gradient -0.05106089263335655
+gray_matter_temporal_right_z-score_scaled_gradient -0.05868817969056694
+gray_matter_frontal_left_z-score_out -0.06119985086426832
+gray_matter_insula_left_z-score_scaled_gradient -0.07020038821948371
+hippocampus_right_z-score_scaled_gradient -0.07054909549938163
+brainstem_midbrain_z-score_out -0.07169510520371836
+brain_total_z-score_out -0.1017730683676164
+gray_matter_cerebrum_left_z-score_out -0.12999322885092893
+lateral_ventricle_left_z-score_out -0.14050487917326562
+white_matter_z-score_out -0.14502896017699718
+gray_matter_occipital_right_z-score_out -0.15256139180200023
+third_ventricle_z-score_out -0.1578290723190953
+gray_matter_insula_right_z-score_out -0.1979616975624452
+gray_matter_temporal_left_z-score_out -0.28572316132082237
+gray_matter_temporal_right_z-score_out -0.29092210059101375
+gray_matter_parietal_right_z-score_out -0.29471550014618964
+gray_matter_gyrus_cinguli_left_z-score_out -0.3294331688456798
+gray_matter_parietal_left_z-score_out -0.3982060059938602
+fourth_ventricle_z-score_out -0.4893737191140086
+hippocampus_right_z-score_out -0.8091028359259461
+hippocampus_left_z-score_out -1.4106307656509323
+(base) PS C:\Users\Emil\Documents\Master_Thesis\src> ^C
+(base) PS C:\Users\Emil\Documents\Master_Thesis\src> 
