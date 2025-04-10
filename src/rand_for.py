@@ -69,16 +69,17 @@ for seed in ['366', '867']:
         print("Confusion Matrix:")
         print(conf_matrix)
         results.append(roc_auc_score(test_labels, predictions))
-        importances[f'rand_for_{seed}-{filter}'] = [feature for feature, _ in sorted(zip(train_features, np.array(np.std(train_features, 0))*model.coef_[0]), 
+        importances[f'rand_for_{seed}-{filter}'] = [feature for feature, _ in sorted(zip(train_features, model.feature_importances_),
                                                          key=lambda x: x[1], 
                                                          reverse=True)]
+        break
+    break
 
 importances.to_csv(os.path.join("..", "results", "feature_importance.csv"), index = False)        
 print(results)
 print(grid_search.best_params_)
 
 '''
-importances = model.feature_importances_
-for feature, importance in sorted(zip(train_features, importances), key=lambda x: x[1], reverse=True):
+for feature, importance in sorted(zip(train_features, model.feature_importances_), key=lambda x: x[1], reverse=True):
     print(feature, importance)
 '''

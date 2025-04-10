@@ -75,11 +75,13 @@ for seed in ['366', '867']:
                                                          key=lambda x: x[1], 
                                                          reverse=True)]
 
-importances.to_csv(os.path.join("..", "results", "feature_importance.csv"), index = False)        
+importances.to_csv(os.path.join("..", "results", "feature_importance.csv"), index = False)   
+     
 print(results)
 print(grid_search.best_params_)
-
 '''
-for feature, importance in sorted(zip(train_features, importances[0]), key=lambda x: x[1], reverse=True):
+for feature, importance in sorted(zip(train_features, np.array(np.std(train_features, 0))*model.coef_[0]), 
+                                  key=lambda x: x[1], 
+                                  reverse=True):
     print(feature, importance)
 '''
