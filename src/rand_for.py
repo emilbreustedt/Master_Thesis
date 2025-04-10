@@ -12,7 +12,7 @@ for seed in ['366', '867']:
 
         # Load the CSV files into dataframes
         train_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-train_{filter}.csv'))
-        test_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-train_{filter}.csv'))
+        test_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-test_{filter}.csv'))
 
         # Identify columns that end with 'z-score_scaled_gradient'
         z_score_columns_train = [col for col in train_df.columns if col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')]
@@ -38,7 +38,9 @@ for seed in ['366', '867']:
             'max_depth': [None, 10, 20, 30],  # Maximum depth of the tree
             'min_samples_split': [2, 5, 10],  # Minimum number of samples required to split a node
             'min_samples_leaf': [1, 2, 4],  # Minimum number of samples required at each leaf node
-            'bootstrap': [True, False]  # Method of selecting samples for training each tree
+            'bootstrap': [True, False],  # Method of selecting samples for training each tree
+            'class_weight': [None, 'balanced']
+
         }
 
         # Initialize GridSearchCV with the model and parameter grid
