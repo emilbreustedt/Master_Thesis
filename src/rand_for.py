@@ -6,6 +6,7 @@ from sklearn.metrics import accuracy_score, classification_report, confusion_mat
 
 data_path = os.path.join("..", "data", "smci-pmci-data_two-seeds")
 results = []
+importances = pd.read_csv(os.path.join("..", "results", "feature_importance.csv"))
 
 for seed in ['366', '867']:
     for filter in ['unbound-qc', 'bound-no-qc', 'bound-qc']:
@@ -40,7 +41,6 @@ for seed in ['366', '867']:
             'min_samples_leaf': [1, 2, 4],  # Minimum number of samples required at each leaf node
             'bootstrap': [True, False],  # Method of selecting samples for training each tree
             'class_weight': [None, 'balanced']
-
         }
 
         # Initialize GridSearchCV with the model and parameter grid
@@ -69,9 +69,13 @@ for seed in ['366', '867']:
         print("Confusion Matrix:")
         print(conf_matrix)
         results.append(roc_auc_score(test_labels, predictions))
+        importances[f'rand_for_{seed}-{filter}'] = [feature for feature, _ in sorted(zip(train_features, np.array(np.std(train_features, 0))*model.coef_[0]), 
+                                                         key=lambda x: x[1], 
+                                                         reverse=True)]
 
+importances.to_csv(os.path.join("..", "results", "feature_importance.csv"), index = False)        
 print(results)
-print(grid_search.best_estimator_)
+print(grid_search.best_params_)
 
 '''
 importances = model.feature_importances_

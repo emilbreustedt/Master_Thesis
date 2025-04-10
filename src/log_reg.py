@@ -71,7 +71,7 @@ for seed in ['366', '867']:
         print("Confusion Matrix:")
         print(conf_matrix)
         results.append(roc_auc_score(test_labels, predictions))
-        importances[f'log_reg_{seed}-{filter}'] = [feature for feature, score in sorted(zip(train_features, np.array(np.std(train_features, 0))*model.coef_[0]), 
+        importances[f'log_reg_{seed}-{filter}'] = [feature for feature, _ in sorted(zip(train_features, np.array(np.std(train_features, 0))*model.coef_[0]), 
                                                          key=lambda x: x[1], 
                                                          reverse=True)]
 
