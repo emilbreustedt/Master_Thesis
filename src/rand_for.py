@@ -50,7 +50,7 @@ for seed in ['366', '867']:
 
         # Train the final model with the best parameters
         model = grid_search.best_estimator_
-
+        
         # Make predictions on the test set
         predictions = model.predict(test_features)
 
@@ -69,6 +69,7 @@ for seed in ['366', '867']:
         results.append(roc_auc_score(test_labels, predictions))
 
 print(results)
+print(grid_search.best_estimator_)
 
 '''
 importances = model.feature_importances_
