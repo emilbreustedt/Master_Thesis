@@ -72,8 +72,6 @@ for seed in ['366', '867']:
         importances[f'rand_for_{seed}-{filter}'] = [feature for feature, _ in sorted(zip(train_features, model.feature_importances_),
                                                          key=lambda x: x[1], 
                                                          reverse=True)]
-        break
-    break
 
 importances.to_csv(os.path.join("..", "results", "feature_importance.csv"), index = False)        
 print(results)
