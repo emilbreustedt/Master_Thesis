@@ -1,7 +1,10 @@
-ToDo: r-l-händug, z-score out, mehr features ?
-
-Nächste Schritte: Feature skalierung, AUC probabilities, Captum mit Model agnostishchen erklärbarkeitsmethoden zum besseren Vergleichen 
-features left gegen rechts, Visulaisierung, Alzheimer Subtypen ( Hirnbereiche)
+ToDo: 
+- Feature skalierung
+- AUC mit probabilities? 
+- Alzheimer Subtypen ( Hirnbereiche)
+- Captum mit Model agnostishchen erklärbarkeitsmethoden zum besseren Vergleichen 
+- features left gegen rechts?
+- Visulaisierung, 
 
 
 Forschungsfrage:
