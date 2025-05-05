@@ -1,7 +1,7 @@
 ToDo: 
 - Feature skalierung
 - AUC mit probabilities? 
-- Alzheimer Subtypen ( Hirnbereiche)
+- Alzheimer Subtypen (Hirnbereiche)
 - Captum mit Model agnostishchen erklärbarkeitsmethoden zum besseren Vergleichen 
 - features left gegen rechts?
 - Visulaisierung, 
