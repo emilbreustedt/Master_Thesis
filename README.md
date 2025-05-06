@@ -16,3 +16,6 @@ Performance verbessern ? -- andere/weitere Features ?
 Weitere Modelle testen ? -- LIME, GAMi, KANs
 Feature importance vertiefen -- Probabilities ?, SVM analysieren ?
 
+Offene Fragen: 
+Globale Coeffizienten
+LIME 
