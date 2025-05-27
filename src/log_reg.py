@@ -10,7 +10,8 @@ data_path = os.path.join("..", "data", "smci-pmci-data_two-seeds")
 results = pd.read_csv(os.path.join("..", "results", "AUC_results.csv"))
 importances = pd.read_csv(os.path.join("..", "results", "feature_importance.csv"))
 index = 1
-    
+
+
 for seed in ['366', '867']:
     for filter in ['unbound-qc', 'bound-no-qc', 'bound-qc']:
         # Load the CSV files into dataframes
@@ -23,7 +24,8 @@ for seed in ['366', '867']:
 
         z_score_out_columns_train = [col for col in train_df.columns if col.endswith('z-score_out')]
         z_score_out_columns_test = [col for col in test_df.columns if col.endswith('z-score_out')]
-
+        
+        
         # Scale the 'z-score_out' columns
         scaler = StandardScaler()
 
@@ -37,6 +39,7 @@ for seed in ['366', '867']:
         # Combine the scaled 'z-score_out' columns with the 'z-score_scaled_gradient' columns
         train_features = pd.concat([train_df[z_score_scaled_gradient_columns_train], train_z_score_out_scaled], axis=1)
         test_features = pd.concat([test_df[z_score_scaled_gradient_columns_test], test_z_score_out_scaled], axis=1)
+
 
         # Convert 'pMCI' to 1 and 'sMCI' to 0 in the 'diagnosis_group' column
         train_df['diagnosis_group'] = train_df['diagnosis_group'].map({'pMCI': 1, 'sMCI': 0})
@@ -54,7 +57,7 @@ for seed in ['366', '867']:
             'C': [0.01, 0.1, 1, 10, 100],  # Inverse of regularization strength
             'solver': ['newton-cg', 'lbfgs', 'liblinear'],  # Algorithm to use in the optimization problem
             'penalty': ['l2'],  # Penalty norm (only 'l2' is supported for 'newton-cg', 'lbfgs', and 'sag')
-            'max_iter': [800, 1000, 1500],  # Maximum number of iterations for the solvers to converge
+            'max_iter': [800, 1000, 1500, 3000],  # Maximum number of iterations for the solvers to converge
             'class_weight': [None, 'balanced']
         }
 
@@ -73,23 +76,19 @@ for seed in ['366', '867']:
         # Make predictions on the test set
         predictions = model.predict(test_features)
 
-        # Evaluate the model
-        accuracy = accuracy_score(test_labels, predictions)
-        report = classification_report(test_labels, predictions)
-        conf_matrix = confusion_matrix(test_labels, predictions)
-
         # Print the results
-        print(f"Accuracy: {accuracy}")
+        print(f"Accuracy: {accuracy_score(test_labels, predictions)}")
         print(f"AUC: {roc_auc_score(test_labels, predictions)}")
         print("Classification Report:")
-        print(report)
+        print( classification_report(test_labels, predictions))
         print("Confusion Matrix:")
-        print(conf_matrix)
+        print(confusion_matrix(test_labels, predictions))
         results.iloc[0, index] = roc_auc_score(test_labels, predictions)
+        results.iloc[0, index+1] = accuracy_score(test_labels, predictions)
         importances[f'log_reg_{seed}-{filter}'] = [feature for feature, _ in sorted(zip(train_features, np.array(np.std(train_features, 0))*model.coef_[0]), 
                                                          key=lambda x: x[1], 
                                                          reverse=True)]
-        index += 1
+        index += 2
 
 importances.to_csv(os.path.join("..", "results", "feature_importance.csv"), index = False)
 results.to_csv(os.path.join("..", "results", "AUC_results.csv"), index = False)
