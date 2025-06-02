@@ -1,10 +1,9 @@
 ToDo: 
-- Feature skalierung
 - AUC mit probabilities? 
 - Alzheimer Subtypen (Hirnbereiche)
 - Captum mit Model agnostishchen erklärbarkeitsmethoden zum besseren Vergleichen 
 - features left gegen rechts?
-- Visulaisierung, 
+- Visulaisierung
 
 
 Forschungsfrage:
@@ -17,5 +16,6 @@ Weitere Modelle testen ? -- LIME, GAMi, KANs
 Feature importance vertiefen -- Probabilities ?, SVM analysieren ?
 
 Offene Fragen: 
-Globale Coeffizienten
-LIME 
+
+Todo:
+Pair Shapley values with ceteris paribus or ICE plots to get a sense of local sensitivity to feature changes.
