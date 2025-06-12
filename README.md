@@ -34,7 +34,6 @@ Pair Shapley values with ceteris paribus or ICE plots to get a sense of local se
 
 Todo:
 
-1. Feature value scaling gleich setzen, X-Achse gleich setzen 
 2. Hippocampi rausschmeißen & nur rechts/nur links & nur große Shapley Values
     - Welche Labels ohne H. machen unterschied bzw. sind prediktiv
     - welche Samples sind dann positiv/negativ ? 
