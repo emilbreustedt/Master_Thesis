@@ -40,3 +40,4 @@ Todo:
 3. Shapley Value Vorzeichen Voting: bei 50/50 ?
 4. Trainingsdtensatz predicten & Anschauen 
 5. Subtypen recherche --> Welche Labels könnten wichtig sein ?
+6. Wie kriege ich Subtypen auf die Labels
