@@ -1,7 +1,5 @@
 - AUC mit probabilities? 
 - Alzheimer Subtypen (Hirnbereiche)
-- Captum mit Model agnostishchen erklärbarkeitsmethoden zum besseren Vergleichen 
-- features left gegen rechts?
 - Visulaisierung
 - Verschiedene Seeds 
 
@@ -14,21 +12,17 @@ study is
 
 Performance verbessern ? -- andere/weitere Features ?
 Weitere Modelle testen ? -- LIME, GAMi, KANs
-Feature importance vertiefen -- Probabilities ?, SVM analysieren ?
 
 Pair Shapley values with ceteris paribus or ICE plots to get a sense of local sensitivity to feature changes.
 
 Todo:
-2. Hippocampi rausschmeißen & nur rechts/nur links & nur große Shapley Values
-    - Welche Labels ohne H. machen unterschied bzw. sind prediktiv -- Done
-    --> Links besser, vollständig ausschlaggebend
-    - welche Samples sind dann positiv/negativ ? 
-
-3. Shapley Value Vorzeichen Voting: bei 50/50 ?
-4. Details von Ausschlaggebenden Samples anschauen
+1. Shapley Value Vorzeichen Voting: bei 50/50 ?
+2. Research Frequencies of subtypes
+2. Details von Ausschlaggebenden Samples anschauen --> Durchschnittliche Atrphy niedrig ?
+4. FP Cluster anschauen 
 
 Results: 
 - Left-Only kein Performance Verlust
 - Ggf. andere 
 - Trainingsdaten Plot
-- 
+- Clustering Frequencies
