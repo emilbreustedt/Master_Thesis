@@ -16,13 +16,11 @@ Weitere Modelle testen ? -- LIME, GAMi, KANs
 Pair Shapley values with ceteris paribus or ICE plots to get a sense of local sensitivity to feature changes.
 
 Todo:
-1. Shapley Value Vorzeichen Voting: bei 50/50 ?
-2. Research Frequencies of subtypes
+1. Voting verändern
+2. Clustering auf Shapley Values --> Wichtigste Shapleys fair den Featern zuordnen
+3. Clustering 
+1. Research Frequencies of subtypes
 2. Details von Ausschlaggebenden Samples anschauen --> Durchschnittliche Atrphy niedrig ?
-4. FP Cluster anschauen 
+3. FP Cluster anschauen 
 
-Results: 
-- Left-Only kein Performance Verlust
-- Ggf. andere 
-- Trainingsdaten Plot
-- Clustering Frequencies
+3 Clustzer, Gradient raus, Median statt Mean ?
