@@ -12,7 +12,7 @@ Pair Shapley values with ceteris paribus or ICE plots to get a sense of local se
 
 Todo:
 2. Clustering auf Shapley Values --> Wichtigste Shapleys fair den Featern zuordnen
-3. Clustering ändern: 3 Cluster, Gradient raus, Median statt Mean ? 
+3. Clustering ändern: 3 Cluster, Gradient raus, Median statt Mean ? --> Welches Ziel ? 
 1. Research Frequencies of subtypes
 2. Details von Ausschlaggebenden Samples anschauen --> Durchschnittliche Atrophy niedrig ?
 3. FP Cluster anschauen 
