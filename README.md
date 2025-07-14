@@ -19,4 +19,5 @@ Todo:
 
 New results: 
 - Voting with threshold
-- 
+- Optimized Clusters
+- Important shap values on positive samples
