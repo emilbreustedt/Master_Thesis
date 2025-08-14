@@ -11,6 +11,11 @@ Weitere Modelle testen ? -- LIME, GAMi, KANs
 Pair Shapley values with ceteris paribus or ICE plots to get a sense of local sensitivity to feature changes.
 
 Todo:
+
+Scatterplot Trainingsdaten
+Normalization ?
+
+
 1. Clustering Algorithmen und Metriken ändern
 2. Clustering auf Shapley Values --> Wichtigste Shapleys fair den Featern zuordnen
 3. Clustering ändern: 3 Cluster, Gradient raus, Median statt Mean ? --> Welches Ziel ? 
