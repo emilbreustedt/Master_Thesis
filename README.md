@@ -13,6 +13,8 @@ Pair Shapley values with ceteris paribus or ICE plots to get a sense of local se
 Todo:
 Normalization ?
 
+Clustering relative Nummern
+
 
 1. Clustering Algorithmen und Metriken ändern
 2. Clustering auf Shapley Values --> Wichtigste Shapleys fair den Featern zuordnen
