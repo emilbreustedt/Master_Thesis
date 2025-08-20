@@ -11,8 +11,6 @@ Weitere Modelle testen ? -- LIME, GAMi, KANs
 Pair Shapley values with ceteris paribus or ICE plots to get a sense of local sensitivity to feature changes.
 
 Todo:
-
-Scatterplot Trainingsdaten
 Normalization ?
 
 

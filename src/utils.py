@@ -56,4 +56,3 @@ def get_scaled_medians(data_scaled, clusters):
         median = np.median(cluster_points, axis=0)
         cluster_medians.append(median)
     return cluster_medians
-        
