@@ -22,9 +22,4 @@ Normalization anschauen
 
 Clustering relative Nummern
 
-Forschungsfrage stellen
-Roten Faden finden
-
-Präsi vorbereite
-
 

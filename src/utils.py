@@ -36,8 +36,8 @@ def load_data(seed, filter, data_path):
     train_features = train_df[z_score_columns_train]
     test_features = test_df[z_score_columns_test]
 
-    train_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").strip('_') for col in train_features.columns]
-    test_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").strip('_') for col in test_features.columns]
+    train_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").replace("_", " ").strip() for col in train_features.columns]
+    test_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").replace("_", " ").strip() for col in test_features.columns]
 
     # Convert 'pMCI' to 1 and 'sMCI' to 0 in the 'diagnosis_group' column
     train_df['diagnosis_group'] = train_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
