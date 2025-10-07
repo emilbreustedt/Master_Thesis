@@ -22,7 +22,9 @@ def setup_plot():
 
 # Function to load the data into train and test sets
 def load_data(seed, filter, data_path):
-    
+    """
+    TODO
+    """
     # Load the CSV files into dataframes
     train_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-train_{filter}.csv'))
     test_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-test_{filter}.csv'))
@@ -55,6 +57,9 @@ def load_data(seed, filter, data_path):
 
 # Function to train single model on Data
 def train_model(model, train_features, train_labels, test_features, test_labels): 
+    """
+    TODO
+    """
     pipe = Pipeline([('scaler', RobustScaler()),('clf', model["clf"])])
     start_time = time.time()
     pipe.fit(train_features, train_labels)
@@ -80,6 +85,9 @@ def train_model(model, train_features, train_labels, test_features, test_labels)
 
 
 def get_scaled_medians(data_scaled, clusters):
+    """
+    TODO
+    """
     cluster_medians = []
     for i in range(len(np.unique(clusters))):
         cluster_points = data_scaled[clusters == i]
@@ -90,20 +98,19 @@ def get_scaled_medians(data_scaled, clusters):
 
 # Get Data, Shaps and Clusters for CM Quadrant
 def get_cm_data(setting, scaled_data, shaps, prediction, labels, gmm, shap_idxs):
+    """
+    Returns idx, values, shaps and cluster for a specific quadrant in the confusion matrix.
+    """
     # Get indices and feature values depending on setting
     idxs = (prediction == setting[0]) & (labels == setting[1]) 
+    
     values = scaled_data[idxs]
         
     # Get corresponding shap values
     shaps = shaps[idxs]
     
-    # get corresponding cluster to the shap values
-    # cluster = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in gmm.predict(shaps[:, shap_idxs])])
-    
+    # Get corresponding clusters
     cluster = gmm.predict(shaps[:, shap_idxs])
-    
-    # Normalize values (for feature vs. shap plot)
-    # values = (values - values.min()) / (values.max() - values.min())
     
     return idxs, values, shaps, cluster
 
