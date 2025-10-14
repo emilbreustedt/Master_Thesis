@@ -9,17 +9,18 @@ Gemacht:
 - Classification TP/FP auf Shapley-Values
 - Clustering TP/FP + FN/TN auf Shapley-Values
 - PCA-Shap Comparison
-- 
+- PCA ohne Gradienten -- Einzelne Datenpunkte statt averages
+
 
 Noch probieren ?
+
+Evaluation und Model Selection trennen
+
 QC finden ?
+Wo liegen Predictions für non-qc samples in dem classifier ? 
+1. 
 
-
-
-
-Rewgulieren oder anderen Klassifier für ähnlichere Test/Training performance
-Shapley Klassifizierung für ursprüngliche Labels 
-
-PCA ohne Gradienten -- Einzelne Datenpunkte statt averages
+Shapley Klassifizierung für ursprüngliche Labels
+Andere Datensätze ?
 
 Prüfungsordnung Masterarbeit 
