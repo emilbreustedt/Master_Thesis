@@ -24,7 +24,7 @@ def setup_plot():
     plt.rcParams["ytick.labelsize"] = 15  
 
 # Function to load the data into train and test sets
-def load_data(seed, filter, data_path, gradients = True):
+def load_data(seed, filter, data_path, gradients = True, identifier = False):
     """
     TODO
     """
@@ -33,13 +33,20 @@ def load_data(seed, filter, data_path, gradients = True):
     test_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-test_{filter}.csv'))
 
     # Identify columns that end with 'z-score_scaled_gradient'
-    if gradients: 
-        z_score_columns_train = [col for col in train_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')) ]# and "right" not in col]
-        z_score_columns_test = [col for col in test_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')) ] # and "right" not in col] 
-
+    if identifier:
+        if gradients: 
+            z_score_columns_train = [col for col in train_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out') or col.endswith('UIID_out')) ]# and "right" not in col]
+            z_score_columns_test = [col for col in test_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out') or col.endswith('UIID_out')) ] # and "right" not in col] 
+        else:
+            z_score_columns_train = [col for col in train_df.columns if (col.endswith('z-score_out') or col.endswith('UIID_out'))] # and "right" not in col]
+            z_score_columns_test = [col for col in test_df.columns if (col.endswith('z-score_out') or col.endswith('UIID_out'))] # and "right" not in col]    
     else:
-        z_score_columns_train = [col for col in train_df.columns if col.endswith('z-score_out')] # and "right" not in col]
-        z_score_columns_test = [col for col in test_df.columns if col.endswith('z-score_out')] # and "right" not in col]    
+        if gradients:
+            z_score_columns_train = [col for col in train_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')) ]# and "right" not in col]
+            z_score_columns_test = [col for col in test_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')) ] # and "right" not in col]
+        else:    
+            z_score_columns_train = [col for col in train_df.columns if col.endswith('z-score_out')] # and "right" not in col]
+            z_score_columns_test = [col for col in test_df.columns if col.endswith('z-score_out')] # and "right" not in col]    
     
     # Extract these columns from both dataframes
     train_features = train_df[z_score_columns_train]
