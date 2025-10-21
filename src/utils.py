@@ -24,44 +24,35 @@ def setup_plot():
     plt.rcParams["ytick.labelsize"] = 15  
 
 # Function to load the data into train and test sets
-def load_data(seed, filter, data_path, gradients = True, identifier = False):
+def load_data(seed, filter, data_path, gradients=True, identifier=False):
     """
-    TODO
+    Load and preprocess train and test data.
     """
-    # Load the CSV files into dataframes
+    # Load the CSV files
     train_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-train_{filter}.csv'))
     test_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-test_{filter}.csv'))
 
-    # Identify columns that end with 'z-score_scaled_gradient'
-    if identifier:
-        if gradients: 
-            z_score_columns_train = [col for col in train_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out') or col.endswith('UIID_out')) ]# and "right" not in col]
-            z_score_columns_test = [col for col in test_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out') or col.endswith('UIID_out')) ] # and "right" not in col] 
-        else:
-            z_score_columns_train = [col for col in train_df.columns if (col.endswith('z-score_out') or col.endswith('UIID_out'))] # and "right" not in col]
-            z_score_columns_test = [col for col in test_df.columns if (col.endswith('z-score_out') or col.endswith('UIID_out'))] # and "right" not in col]    
-    else:
-        if gradients:
-            z_score_columns_train = [col for col in train_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')) ]# and "right" not in col]
-            z_score_columns_test = [col for col in test_df.columns if (col.endswith('z-score_scaled_gradient') or col.endswith('z-score_out')) ] # and "right" not in col]
-        else:    
-            z_score_columns_train = [col for col in train_df.columns if col.endswith('z-score_out')] # and "right" not in col]
-            z_score_columns_test = [col for col in test_df.columns if col.endswith('z-score_out')] # and "right" not in col]    
+    # Define column suffixes to include
+    suffixes = ['z-score_out']
+    if gradients:
+        suffixes.append('z-score_scaled_gradient')
     
-    # Extract these columns from both dataframes
-    train_features = train_df[z_score_columns_train]
-    test_features = test_df[z_score_columns_test]
-
+    # Select feature columns
+    train_features = train_df[[col for col in train_df.columns if any(col.endswith(s) for s in suffixes)]]
+    test_features = test_df[[col for col in test_df.columns if any(col.endswith(s) for s in suffixes)]]
+    
+    # Create identifier column if requested
+    if identifier:
+        train_features['ID'] = train_df['PTID'] + '_' + train_df['days_since_baseline_out'].str.replace(' days', '') + '_' + train_df['UIID_out']
+        test_features['ID'] = test_df['PTID'] + '_' + test_df['days_since_baseline_out'].str.replace(' days', '') + '_' + test_df['UIID_out']
+    
+    # Clean up column names
     train_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").replace("_", " ").strip() for col in train_features.columns]
     test_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").replace("_", " ").strip() for col in test_features.columns]
 
-    # Convert 'pMCI' to 1 and 'sMCI' to 0 in the 'diagnosis_group' column
-    train_df['diagnosis_group'] = train_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
-    test_df['diagnosis_group'] = test_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
-
-    # Extract the 'diagnosis_group' column from both dataframes
-    train_labels = train_df['diagnosis_group']
-    test_labels = test_df['diagnosis_group']
+    # Convert labels: 'pMCI' -> True, 'sMCI' -> False
+    train_labels = train_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
+    test_labels = test_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
     
     return train_features, train_labels, test_features, test_labels
 

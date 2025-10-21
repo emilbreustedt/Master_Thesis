@@ -14,13 +14,12 @@ Gemacht:
 
 Noch probieren ?
 
-Evaluation und Model Selection trennen
+QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
 
-QC finden ?
-Wo liegen Predictions für non-qc samples in dem classifier ? 
-1. 
+
 
 Shapley Klassifizierung für ursprüngliche Labels
 Andere Datensätze ?
+
 
 Prüfungsordnung Masterarbeit 
