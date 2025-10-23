@@ -12,14 +12,17 @@ Gemacht:
 - PCA ohne Gradienten -- Einzelne Datenpunkte statt averages
 
 
-Noch probieren ?
+
+# Coden
 
 QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
 
-
-
 Shapley Klassifizierung für ursprüngliche Labels
-Andere Datensätze ?
+
+Andere Datensätze
+1. Train/Test IO
+2. Wie generalisieren ? 
 
 
+# Schreiben
 Prüfungsordnung Masterarbeit 

@@ -23,6 +23,10 @@ def setup_plot():
     plt.rcParams["xtick.labelsize"] = 15
     plt.rcParams["ytick.labelsize"] = 15  
 
+
+'''
+Data and Models
+'''
 # Function to load the data into train and test sets
 def load_data(seed, filter, data_path, gradients=True, identifier=False):
     """
@@ -83,10 +87,10 @@ def evaluate_loaded_model(model_pipeline, model_name, train_features, train_labe
     test_accuracy = model_pipeline.score(test_features, test_labels)
     
     # Calculate AUC scores
-    test_probabilities = model_pipeline.predict_proba(test_features)[:, 1]
+    test_probabilities = model_pipeline.predict_proba(test_features)[:, 0]
     test_auc = roc_auc_score(test_labels, test_probabilities)
     
-    train_probabilities = model_pipeline.predict_proba(train_features)[:, 1]
+    train_probabilities = model_pipeline.predict_proba(train_features)[:, 0]
     train_auc = roc_auc_score(train_labels, train_probabilities)
     
     model_details = {
@@ -99,6 +103,72 @@ def evaluate_loaded_model(model_pipeline, model_name, train_features, train_labe
     }
     
     return model_details
+
+'''
+Lime and Global
+'''
+
+def get_lime_explainer(model, data, labels):
+    """Create LIME explainer with scaled training data."""
+    cat_feat_ix = [i for i, c in enumerate(data.columns) 
+                   if pd.api.types.is_categorical_dtype(data[c])]
+    
+    scaled_data = model["model"]["scaler"].transform(data)
+    
+    return LimeTabularExplainer(
+        scaled_data,
+        feature_names=list(data.columns),
+        class_names=list(labels.unique()),
+        categorical_features=cat_feat_ix,
+        mode="classification",
+    )
+
+def explain_test_instance(model, train_features, train_labels, test_instance, num_features):
+    """Generate LIME explanation for a single test instance."""
+    start_time = time.time()
+    
+    # Create explainer and generate explanation
+    explainer = get_lime_explainer(model, train_features, train_labels)
+    scaler = model["model"]["scaler"]
+    clf = model["model"]["clf"]
+    
+    scaled_instance = scaler.transform(test_instance.reshape(1, -1))[0]
+    explanation = explainer.explain_instance(
+        scaled_instance, 
+        clf.predict_proba, 
+        num_features=num_features
+    )
+    
+    elapsed_time = time.time() - start_time
+    
+    # Extract and sort feature importances
+    feature_importances = {
+        train_features.columns[feat_idx]: importance 
+        for feat_idx, importance in explanation.as_map()[1]
+    }
+    feature_importances = dict(sorted(
+        feature_importances.items(), 
+        key=lambda x: abs(x[1]), 
+        reverse=True
+    ))
+    
+    # Calculate prediction metrics
+    actual_pred = clf.predict_proba(scaled_instance.reshape(1, -1))
+    pred_diff = abs(actual_pred[0][1] - explanation.local_pred[0])
+    
+    return {
+        'importances': feature_importances,
+        'time': elapsed_time,
+        'metrics': {
+            'lime_class1': explanation.local_pred[0],
+            'actual_class1': actual_pred[0][1],
+            'class_diff': round(pred_diff, 3),
+        }
+    }
+
+'''
+Shapley-Values
+'''
 
 def get_shaps(current_model, scaled_train_data, scaled_test_data):
     """
@@ -136,8 +206,8 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
             shap_values_test = explainer.shap_values(scaled_test_data)
         except: 
             explainer = shap.Explainer(current_model["model"]["clf"].predict_proba, scaled_train_data)
-            shap_values_train = explainer.shap_values(scaled_train_data)[:,:,1]
-            shap_values_test = explainer.shap_values(scaled_test_data)[:,:,1]
+            shap_values_train = explainer.shap_values(scaled_train_data)[:,:,0]
+            shap_values_test = explainer.shap_values(scaled_test_data)[:,:,0]
         
         # Save SHAP values using shap
         print(f"Saving SHAP values to cache...")
@@ -150,6 +220,10 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
         print(f"SHAP values calculated and saved to {shap_dir}")
         
     return shap_values_train, shap_values_test
+
+'''
+Clusters
+'''
 
 def get_scaled_medians(data_scaled, clusters):
     """
