@@ -87,10 +87,10 @@ def evaluate_loaded_model(model_pipeline, model_name, train_features, train_labe
     test_accuracy = model_pipeline.score(test_features, test_labels)
     
     # Calculate AUC scores
-    test_probabilities = model_pipeline.predict_proba(test_features)[:, 0]
+    test_probabilities = model_pipeline.predict_proba(test_features)[:, 1]
     test_auc = roc_auc_score(test_labels, test_probabilities)
     
-    train_probabilities = model_pipeline.predict_proba(train_features)[:, 0]
+    train_probabilities = model_pipeline.predict_proba(train_features)[:, 1]
     train_auc = roc_auc_score(train_labels, train_probabilities)
     
     model_details = {
