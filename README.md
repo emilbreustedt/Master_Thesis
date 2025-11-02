@@ -14,15 +14,21 @@ Gemacht:
 
 
 # Coden
-QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
-
-Shapley Klassifizierung für ursprüngliche Labels
+Akkut: Shapley Expected Value fixen --> Logink bei Gradboost
 
 Andere Datensätze
 1. Train/Test IO
 2. Wie generalisieren ? 
  --> Training auf einem Seed (366), Kontrolle mit allen anderen
 
+Optional: 
+QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
+Shapley Klassifizierung für ursprüngliche Labels
 
 # Schreiben
 Prüfungsordnung Masterarbeit 
+
+
+# Fragen: 
+Unterschiedliche Anzahl 366?
+Gradients fehlen

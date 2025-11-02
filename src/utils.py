@@ -54,12 +54,16 @@ def load_data(train_subject_ids, dataset_path, gradients=True, identifier=False)
     --------
     train_features, train_labels, test_features, test_labels
     """
+    
     # Load the full dataset
     df = pd.read_csv(dataset_path)
 
     # Split into train and test based on subject IDs
     train_df = df[df['PTID'].isin(train_subject_ids)]
     test_df = df[~df['PTID'].isin(train_subject_ids)]
+    
+    #train_df = pd.read_csv(os.path.join("..", "data", "smci-pmci-data_two-seeds", f'seed-{366}-ADNI-train_{filter}.csv'))
+    #test_df = pd.read_csv(os.path.join("..", "data", "smci-pmci-data_two-seeds", f'seed-{366}-ADNI-test_{filter}.csv'))
 
     # Define column suffixes to include
     suffixes = ['z-score_out']
@@ -199,7 +203,7 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
     """
     Loads cached shap values if possible or calculates and saves them.
     """
-    
+    '''
     # Create shap directory if it doesn't exist
     shap_dir = os.path.join('..', 'shaps')
     os.makedirs(shap_dir, exist_ok=True)
@@ -222,29 +226,35 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
         print(f"✓ Loaded SHAP values from cache")
 
     else:
-        print(f"Calculating SHAP values for {current_model['name']}...")
+    '''
+    print(f"Calculating SHAP values for {current_model['name']}...")
         
-        # Create explainer and get shap values 
-        try:
-            explainer = shap.Explainer(current_model["model"]["clf"])
-            shap_values_train = explainer.shap_values(scaled_train_data)
-            shap_values_test = explainer.shap_values(scaled_test_data)
-        except: 
-            explainer = shap.Explainer(current_model["model"]["clf"].predict_proba, scaled_train_data)
-            shap_values_train = explainer.shap_values(scaled_train_data)[:,:,1]
-            shap_values_test = explainer.shap_values(scaled_test_data)[:,:,1]
+    explainer = shap.Explainer(current_model["model"]["clf"])
+    shap_values_train = explainer.shap_values(scaled_train_data)
+    shap_values_test = explainer.shap_values(scaled_test_data)
+    if len(shap_values_train.shape) > 2:
+        shap_values_train = shap_values_train[:,:,1]
+        shap_values_test = shap_values_test[:,:,1]
+    expected_value = explainer.expected_value[1]
+    '''
+    except:
+        explainer = shap.Explainer(current_model["model"]["clf"].predict, scaled_train_data)
+        shap_values_train = explainer.shap_values(scaled_train_data)
+        shap_values_test = explainer.shap_values(scaled_test_data)
+        expected_value = current_model["model"]["clf"].predict(scaled_train_data).mean()
         
-        # Save SHAP values using shap
-        print(f"Saving SHAP values to cache...")
-        with open(shap_train_file, 'wb') as f:
-            pickle.dump(shap_values_train, f)
-        
-        with open(shap_test_file, 'wb') as f:
-            pickle.dump(shap_values_test, f)
-        
-        print(f"SHAP values calculated and saved to {shap_dir}")
-        
-    return shap_values_train, shap_values_test
+    
+    # Save SHAP values using shap
+    print(f"Saving SHAP values to cache...")
+    with open(shap_train_file, 'wb') as f:
+        pickle.dump(shap_values_train, f)
+    
+    with open(shap_test_file, 'wb') as f:
+        pickle.dump(shap_values_test, f)
+    
+    print(f"SHAP values calculated and saved to {shap_dir}")
+        '''
+    return shap_values_train, shap_values_test, expected_value
 
 '''
 Clusters
