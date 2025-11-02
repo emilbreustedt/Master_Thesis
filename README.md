@@ -14,7 +14,6 @@ Gemacht:
 
 
 # Coden
-
 QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
 
 Shapley Klassifizierung für ursprüngliche Labels
@@ -22,6 +21,7 @@ Shapley Klassifizierung für ursprüngliche Labels
 Andere Datensätze
 1. Train/Test IO
 2. Wie generalisieren ? 
+ --> Training auf einem Seed (366), Kontrolle mit allen anderen
 
 
 # Schreiben

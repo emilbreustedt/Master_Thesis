@@ -27,29 +27,54 @@ def setup_plot():
 '''
 Data and Models
 '''
+
+def read_subject_ids(txt_file):
+    with open(txt_file, 'r') as f:
+        # Read lines, strip whitespace, and filter out empty lines
+        subject_ids = [line.strip() for line in f if line.strip()]
+    return subject_ids
+
 # Function to load the data into train and test sets
-def load_data(seed, filter, data_path, gradients=True, identifier=False):
+def load_data(train_subject_ids, dataset_path, gradients=True, identifier=False):
     """
-    Load and preprocess train and test data.
+    Load and preprocess train and test data based on subject IDs.
+
+    Parameters:
+    -----------
+    train_subject_ids : list
+        List of subject IDs (PTID) for training set
+    dataset_path : str
+        Path to the dataset.csv file
+    gradients : bool
+        Whether to include gradient features
+    identifier : bool
+        Whether to add an ID column
+
+    Returns:
+    --------
+    train_features, train_labels, test_features, test_labels
     """
-    # Load the CSV files
-    train_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-train_{filter}.csv'))
-    test_df = pd.read_csv(os.path.join(data_path, f'seed-{seed}-ADNI-test_{filter}.csv'))
+    # Load the full dataset
+    df = pd.read_csv(dataset_path)
+
+    # Split into train and test based on subject IDs
+    train_df = df[df['PTID'].isin(train_subject_ids)]
+    test_df = df[~df['PTID'].isin(train_subject_ids)]
 
     # Define column suffixes to include
     suffixes = ['z-score_out']
     if gradients:
         suffixes.append('z-score_scaled_gradient')
-    
+
     # Select feature columns
     train_features = train_df[[col for col in train_df.columns if any(col.endswith(s) for s in suffixes)]]
     test_features = test_df[[col for col in test_df.columns if any(col.endswith(s) for s in suffixes)]]
-    
+
     # Create identifier column if requested
     if identifier:
         train_features['ID'] = train_df['PTID'] + '_' + train_df['days_since_baseline_out'].str.replace(' days', '') + '_' + train_df['UIID_out']
         test_features['ID'] = test_df['PTID'] + '_' + test_df['days_since_baseline_out'].str.replace(' days', '') + '_' + test_df['UIID_out']
-    
+
     # Clean up column names
     train_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").replace("_", " ").strip() for col in train_features.columns]
     test_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").replace("_", " ").strip() for col in test_features.columns]
@@ -57,7 +82,7 @@ def load_data(seed, filter, data_path, gradients=True, identifier=False):
     # Convert labels: 'pMCI' -> True, 'sMCI' -> False
     train_labels = train_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
     test_labels = test_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
-    
+
     return train_features, train_labels, test_features, test_labels
 
 def load_trained_models(models_file, params_file):
@@ -206,8 +231,8 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
             shap_values_test = explainer.shap_values(scaled_test_data)
         except: 
             explainer = shap.Explainer(current_model["model"]["clf"].predict_proba, scaled_train_data)
-            shap_values_train = explainer.shap_values(scaled_train_data)[:,:,0]
-            shap_values_test = explainer.shap_values(scaled_test_data)[:,:,0]
+            shap_values_train = explainer.shap_values(scaled_train_data)[:,:,1]
+            shap_values_test = explainer.shap_values(scaled_test_data)[:,:,1]
         
         # Save SHAP values using shap
         print(f"Saving SHAP values to cache...")
