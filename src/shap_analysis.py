@@ -15,7 +15,6 @@ import os
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-import matplotlib.patches as mpatches
 import seaborn as sns
 from collections import Counter
 
@@ -33,30 +32,43 @@ from sklearn.svm import SVC
 from sklearn.preprocessing import RobustScaler
 
 from utils import (
-    load_trained_models,
-    evaluate_loaded_model,
     get_shaps,
     get_cm_data,
     get_scaled_medians,
     setup_plot
 )
+from plotting import (
+    plot_confusion_matrix,
+    plot_confusion_matrices_comparison,
+    plot_voting_performance,
+    plot_shap_violin,
+    plot_shap_decision,
+    plot_comparison_scatter,
+    plot_cluster_performance,
+    plot_cluster_scatter,
+    plot_cluster_frequency_pie,
+    plot_nested_cluster_pie
+)
 
 
 def perform_shap_analysis(
+    best_model,
     train_features,
     train_labels,
     test_features,
     test_labels,
-    models_file='../models/best_models.pkl',
-    params_file='../models/best_model_params.json',
     plots_dir='../plots',
+    split_name=None,
     verbose=True
 ):
     """
-    Perform SHAP analysis on trained models.
+    Perform SHAP analysis on the best trained model.
 
     Parameters:
     -----------
+    best_model : dict
+        Dictionary containing the best model details (from train_model())
+        Must include 'name', 'model', 'test_auc', 'test_accuracy', etc.
     train_features : pd.DataFrame
         Training feature data
     train_labels : pd.Series
@@ -65,19 +77,16 @@ def perform_shap_analysis(
         Test feature data
     test_labels : pd.Series
         Test labels (True=pMCI, False=sMCI)
-    models_file : str
-        Path to saved models pickle file
-    params_file : str
-        Path to model parameters JSON file
     plots_dir : str
         Directory to save plots
+    split_name : str, optional
+        Name of the split (used to create split-specific subfolders)
     verbose : bool
         Whether to print progress information
 
     Returns:
     --------
     dict : Dictionary containing:
-        - 'model_metrics': List of dicts with test_auc and test_accuracy for each model
         - 'best_model_info': Dict with detailed info about the best model
         - 'shap_values_train': SHAP values for training set
         - 'shap_values_test': SHAP values for test set
@@ -93,62 +102,21 @@ def perform_shap_analysis(
     # Setup plotting
     setup_plot()
 
-    # Load trained models
-    loaded_models, params_info = load_trained_models(
-        models_file=models_file,
-        params_file=params_file
-    )
+    # Create split-specific subdirectories if split_name is provided
+    if split_name:
+        plots_dir = os.path.join(plots_dir, f"split_{split_name}")
+        if verbose:
+            print(f"Saving plots to: {plots_dir}")
 
-    # Evaluate each model
-    trained_models = []
-    model_metrics = []
+    # Create all necessary subdirectories
+    os.makedirs(os.path.join(plots_dir, "performance"), exist_ok=True)
+    os.makedirs(os.path.join(plots_dir, "local", "SHAP", "violin"), exist_ok=True)
+    os.makedirs(os.path.join(plots_dir, "local", "SHAP", "decision"), exist_ok=True)
+    os.makedirs(os.path.join(plots_dir, "local", "SHAP", "comparison"), exist_ok=True)
+    os.makedirs(os.path.join(plots_dir, "clusters"), exist_ok=True)
 
-    if verbose:
-        print(f"\nEvaluating {len(loaded_models)} models...")
-
-    for model_name, model_pipeline in loaded_models.items():
-        model_details = evaluate_loaded_model(
-            model_pipeline,
-            model_name,
-            train_features,
-            train_labels,
-            test_features,
-            test_labels
-        )
-        trained_models.append(model_details)
-
-        # Store metrics for return
-        model_metrics.append({
-            'model_name': model_name,
-            'test_auc': model_details['test_auc'],
-            'test_accuracy': model_details['test_accuracy'],
-            'train_auc': model_details['train_auc'],
-            'train_accuracy': model_details['train_accuracy']
-        })
-
-    # Create performance dataframe and plot
-    model_df = pd.DataFrame(trained_models).sort_values("test_auc")
-
-    ax = model_df[["train_accuracy", "test_accuracy", "train_auc", "test_auc", "name"]].plot(
-        kind="line",
-        x="name",
-        figsize=(17, 7),
-        title="Classifier Performance Sorted by Test AUC",
-        color=['lightgreen', 'skyblue', 'darkgreen', 'dodgerblue'],
-        marker='o',
-        linewidth=2
-    )
-
-    ax.axhline(y=0.846, color='pink', linestyle='--', label='Original Accuracy')
-    ax.axhline(y=0.927, color='red', linestyle='--', label='Original AUC')
-    ax.legend(["Train Accuracy", "Test Accuracy", "Train AUC", "Test AUC",
-               'Original Accuracy', 'Original AUC'], loc='lower right')
-
-    plt.savefig(os.path.join(plots_dir, "model_performance.png"), bbox_inches="tight")
-    plt.close()
-
-    # Use best model for SHAP analysis
-    current_model = max(trained_models, key=lambda x: x['test_auc'])
+    # Use the provided best model
+    current_model = best_model
     clf = current_model["model"]["clf"]
     scaler = current_model["model"]["scaler"]
 
@@ -168,7 +136,7 @@ def perform_shap_analysis(
     # Compute SHAP values
     if verbose:
         print("\nComputing SHAP values...")
-    shap_values_train, shap_values_test = get_shaps(
+    shap_values_train, shap_values_test, expected_value, link = get_shaps(
         current_model,
         scaled_train_data,
         scaled_test_data
@@ -176,21 +144,11 @@ def perform_shap_analysis(
 
     # Generate confusion matrix plot
     cm = confusion_matrix(test_labels, test_predictions)
-
-    plt.figure(figsize=(8, 6))
-    sns.heatmap(
+    plot_confusion_matrix(
         cm,
-        annot=True,
-        fmt='d',
-        cmap='Blues',
-        xticklabels=['Predicted Negative', 'Predicted Positive'],
-        yticklabels=['Actual Negative', 'Actual Positive']
+        'Confusion Matrix',
+        os.path.join(plots_dir, "performance", "CM_Gradient_Boost.png")
     )
-    plt.title('Confusion Matrix')
-    plt.ylabel('Actual label')
-    plt.xlabel('Predicted label')
-    plt.savefig(os.path.join(plots_dir, "CM_Gradient_Boost.png"), bbox_inches="tight")
-    plt.close()
 
     # Generate violin plot for test data
     expected_value = clf.predict_proba(scaled_test_data).mean(axis=0)[0]
@@ -199,16 +157,13 @@ def perform_shap_analysis(
         print(f"\nModel mean prediction for training data: {clf.predict_proba(scaled_train_data).mean(axis=0)}")
         print(f"Model mean prediction for test data: {clf.predict_proba(scaled_test_data).mean(axis=0)}")
 
-    shap.plots.violin(
+    plot_shap_violin(
         shap_values_test,
-        features=scaled_test_data,
-        max_display=10,
-        feature_names=train_features.columns,
-        plot_type="layered_violin",
-        show=False
+        scaled_test_data,
+        train_features.columns,
+        "SHAP Violin Plot - Test Data",
+        os.path.join(plots_dir, "local", "SHAP", "violin", "violin.png")
     )
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "violin", "violin.png"), bbox_inches='tight')
-    plt.close()
 
     # SHAP Voting Analysis
     if verbose:
@@ -244,48 +199,19 @@ def perform_shap_analysis(
 
     # Plot confusion matrices comparison
     cm_votes = confusion_matrix(test_labels, votes[max_auc_idx])
-
-    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
-    sns.heatmap(
+    plot_confusion_matrices_comparison(
         cm,
-        annot=True,
-        fmt='d',
-        cmap='Blues',
-        xticklabels=['Predicted Negative', 'Predicted Positive'],
-        yticklabels=['Actual Negative', 'Actual Positive'],
-        ax=axes[0]
-    )
-    axes[0].set_title('Confusion Matrix - Model')
-    axes[0].set_xlabel('Predicted Label')
-    axes[0].set_ylabel('True Label')
-
-    sns.heatmap(
         cm_votes,
-        annot=True,
-        fmt='d',
-        cmap='Greens',
-        xticklabels=['Predicted Negative', 'Predicted Positive'],
-        yticklabels=['Actual Negative', 'Actual Positive'],
-        ax=axes[1]
+        os.path.join(plots_dir, "performance", "CMs_Voting.png")
     )
-    axes[1].set_title('Confusion Matrix - SHAP-Voting')
-    axes[1].set_xlabel('Predicted Label')
-    axes[1].set_ylabel('True Label')
-
-    plt.savefig(os.path.join(plots_dir, "CMs_Voting.png"), bbox_inches="tight")
-    plt.close()
 
     # Plot voting performance
-    plt.figure(figsize=(10, 6))
-    plt.plot(thetas, accs, label="Accuracy", color="blue")
-    plt.plot(thetas, aucs, label="AUC", color="red")
-    plt.xlabel("Theta")
-    plt.ylabel("Performance")
-    plt.title("SHAP Voting Performance for different thresholds")
-    plt.legend()
-    plt.grid(True)
-    plt.savefig(os.path.join(plots_dir, "Voting_Performance.png"), bbox_inches="tight")
-    plt.close()
+    plot_voting_performance(
+        thetas,
+        accs,
+        aucs,
+        os.path.join(plots_dir, "performance", "Voting_Performance.png")
+    )
 
     # GMM Clustering on positive samples
     if verbose:
@@ -322,17 +248,12 @@ def perform_shap_analysis(
         score_total.append(scores)
 
     # Plot clustering performance
-    plt.figure(figsize=(10, 6))
-    plt.plot(range(min_n_shap, len(shap_values_train_positive[0])), score_total[0], label="2 Clusters", color="blue")
-    plt.plot(range(min_n_shap, len(shap_values_train_positive[0])), score_total[1], label="3 Clusters", color="green")
-    plt.plot(range(min_n_shap, len(shap_values_train_positive[0])), score_total[2], label="4 Clusters", color="red")
-    plt.xlabel("n most important shapley values")
-    plt.ylabel("Calinski-Harabasz Score")
-    plt.title("Clustering Scores for different numbers of Clusters and Shapley Values")
-    plt.legend()
-    plt.grid(True)
-    plt.savefig(os.path.join(plots_dir, "clusters", "cluster_performance.png"), bbox_inches="tight")
-    plt.close()
+    plot_cluster_performance(
+        score_total,
+        min_n_shap,
+        len(shap_values_train_positive[0]),
+        os.path.join(plots_dir, "clusters", "cluster_performance.png")
+    )
 
     best_shaps = train_features.columns[best_shap_idxs]
 
@@ -376,40 +297,22 @@ def perform_shap_analysis(
     cluster_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in clusters_train])
 
     # Plot train cluster frequencies
-    plt.figure(figsize=(10, 8))
-    plt.pie(
-        cluster_labels.value_counts(normalize=True),
-        labels=cluster_labels.value_counts(normalize=True).index,
-        autopct='%1.1f%%',
-        startangle=90,
-        pctdistance=0.85
+    plot_cluster_frequency_pie(
+        cluster_labels,
+        'Relative Frequencies of Clusters in Train',
+        os.path.join(plots_dir, "clusters", "cluster_train_freq.png")
     )
-    plt.title('Relative Frequencies of Clusters in Train', fontsize=16)
-    plt.axis('equal')
-    plt.savefig(os.path.join(plots_dir, "clusters", "cluster_train_freq.png"), bbox_inches="tight")
-    plt.close()
 
     # Plot train clusters
-    fig = plt.figure(figsize=(10, 8))
-    scatter = plt.scatter(
-        shap_values_train_positive[:, 0],
-        shap_values_train_positive[:, 1],
-        c=clusters_train,
-        cmap='viridis',
-        alpha=0.7
+    plot_cluster_scatter(
+        shap_values_train_positive,
+        clusters_train,
+        best_shaps,
+        gmm_to_ad_subtype_mapping,
+        best_n_clusters,
+        'SHAP GMM Clusters - Train',
+        os.path.join(plots_dir, "clusters", "clusters_train.png")
     )
-    plt.title('SHAP GMM Clusters')
-    plt.xlabel(best_shaps[0])
-    plt.ylabel(best_shaps[1])
-    handles, _ = scatter.legend_elements()
-    legend_labels = [gmm_to_ad_subtype_mapping[i] for i in range(best_n_clusters)]
-    plt.legend(handles, legend_labels, title="Cluster")
-    plt.axhline(0, color='black', linewidth=0.5, linestyle='--')
-    plt.axvline(0, color='black', linewidth=0.5, linestyle='--')
-    plt.grid(True, linestyle='--', alpha=0.6)
-    plt.tight_layout()
-    plt.savefig(os.path.join(plots_dir, "clusters", "clusters_train.png"), bbox_inches="tight")
-    plt.close()
 
     # Test data clustering
     shap_values_test_positive = shap_values_test[test_labels]
@@ -418,40 +321,22 @@ def perform_shap_analysis(
     cluster_test_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in clusters_test])
 
     # Plot test clusters
-    fig = plt.figure(figsize=(10, 8))
-    scatter = plt.scatter(
-        shap_values_test_positive[:, 0],
-        shap_values_test_positive[:, 1],
-        c=clusters_test,
-        cmap='viridis',
-        alpha=0.7
+    plot_cluster_scatter(
+        shap_values_test_positive,
+        clusters_test,
+        best_shaps,
+        gmm_to_ad_subtype_mapping,
+        best_n_clusters,
+        'SHAP GMM Clusters - Test',
+        os.path.join(plots_dir, "clusters", "clusters_test.png")
     )
-    plt.title('SHAP GMM Clusters')
-    plt.xlabel(best_shaps[0])
-    plt.ylabel(best_shaps[1])
-    handles, _ = scatter.legend_elements()
-    legend_labels = [gmm_to_ad_subtype_mapping[i] for i in range(best_n_clusters)]
-    plt.legend(handles, legend_labels, title="Cluster")
-    plt.axhline(0, color='black', linewidth=0.5, linestyle='--')
-    plt.axvline(0, color='black', linewidth=0.5, linestyle='--')
-    plt.grid(True, linestyle='--', alpha=0.6)
-    plt.tight_layout()
-    plt.savefig(os.path.join(plots_dir, "clusters", "clusters_test.png"), bbox_inches="tight")
-    plt.close()
 
     # Plot test cluster frequencies
-    plt.figure(figsize=(10, 8))
-    plt.pie(
-        cluster_test_labels.value_counts(normalize=True),
-        labels=cluster_test_labels.value_counts(normalize=True).index,
-        autopct='%1.1f%%',
-        startangle=90,
-        pctdistance=0.85
+    plot_cluster_frequency_pie(
+        cluster_test_labels,
+        'Relative Frequencies of Clusters in Test',
+        os.path.join(plots_dir, "clusters", "cluster_test_freq.png")
     )
-    plt.title('Relative Frequencies of Clusters in Test', fontsize=16)
-    plt.axis('equal')
-    plt.savefig(os.path.join(plots_dir, "clusters", "cluster_test_freq.png"), bbox_inches="tight")
-    plt.close()
 
     # Generate CM data and plots
     tp_idxs, tp_values, tp_shap_values, tp_cluster = get_cm_data(
@@ -471,33 +356,12 @@ def perform_shap_analysis(
     tp_cluster_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in tp_cluster])
     fp_cluster_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in fp_cluster])
 
-    tp_counts = tp_cluster_labels.value_counts()
-    fp_counts = fp_cluster_labels.value_counts()
-
-    sizes_main = [len(tp_cluster_labels), len(fp_cluster_labels)]
-    sizes_sub = list(tp_counts.values) + list(fp_counts.values)
-
-    colors_main = ['#228833', '#ee6677']
-    colors_sub = ['#66ccee', '#4477aa', '#aa3377', '#c17da5']
-
-    plt.figure(figsize=(10, 8))
-    plt.pie(sizes_sub, radius=1.2, colors=colors_sub, wedgeprops=dict(width=0.4, edgecolor='w'),
-            autopct='%1.1f%%', pctdistance=0.85)
-    plt.pie(sizes_main, radius=0.8, colors=colors_main, wedgeprops=dict(width=0.4, edgecolor='w'),
-            autopct='%1.1f%%', pctdistance=0.7)
-    plt.title("Distribution of True Positives and False Positives by Cluster")
-
-    legend_patches = [
-        mpatches.Patch(color=colors_main[0], label='True Positives'),
-        mpatches.Patch(color=colors_main[1], label='False Positives'),
-        mpatches.Patch(color=colors_sub[0], label=f'TP - {tp_counts.index[0]}'),
-        mpatches.Patch(color=colors_sub[1], label=f'TP - {tp_counts.index[1]}'),
-        mpatches.Patch(color=colors_sub[2], label=f'FP - {fp_counts.index[0]}'),
-        mpatches.Patch(color=colors_sub[3], label=f'FP - {fp_counts.index[1]}')
-    ]
-    plt.legend(handles=legend_patches, loc="best")
-    plt.savefig(os.path.join(plots_dir, "clusters", "nested_test_freq.png"), bbox_inches="tight")
-    plt.close()
+    plot_nested_cluster_pie(
+        tp_cluster_labels,
+        fp_cluster_labels,
+        gmm_to_ad_subtype_mapping,
+        os.path.join(plots_dir, "clusters", "nested_test_freq.png")
+    )
 
     # Comparison plots
     _generate_comparison_plots(
@@ -508,7 +372,7 @@ def perform_shap_analysis(
 
     # Generate individual SHAP plots for each CM quadrant
     _generate_shap_detail_plots(
-        expected_value, scaled_test_data, train_features,
+        expected_value, link, scaled_test_data, train_features,
         tp_shap_values, tp_values, tp_cluster,
         tn_shap_values, tn_values,
         fp_shap_values, fp_values,
@@ -522,7 +386,6 @@ def perform_shap_analysis(
         print("="*60)
 
     return {
-        'model_metrics': model_metrics,
         'best_model_info': {
             'name': current_model['name'],
             'test_auc': current_model['test_auc'],
@@ -543,72 +406,30 @@ def _generate_comparison_plots(tp_values, fp_values, tp_shap_values, fp_shap_val
                                best_shap_idxs, best_shaps, plots_dir):
     """Generate comparison scatter plots for positive and negative samples."""
 
-    # Positive samples comparison
-    fig, axs = plt.subplots(1, 2, figsize=(16, 6))
+    # Positive samples comparison (test)
+    plot_comparison_scatter(
+        tp_values, fp_values,
+        tp_shap_values, fp_shap_values,
+        best_shap_idxs, best_shaps,
+        ['True Positives', 'False Positives'],
+        ['#44863E', '#DE6F7A'],
+        'Comparison of Positive Samples in the Test Set',
+        os.path.join(plots_dir, "local", "SHAP", "comparison", "comparison_positive_test.png")
+    )
 
-    axs[0].scatter(tp_values[:, best_shap_idxs][:, 0], tp_values[:, best_shap_idxs][:, 1],
-                   color='#44863E', alpha=0.8, label='True Positives')
-    axs[0].scatter(fp_values[:, best_shap_idxs][:, 0], fp_values[:, best_shap_idxs][:, 1],
-                   color='#DE6F7A', alpha=0.8, label='False Positives')
-    axs[0].axhline(0, color='black', linewidth=0.5, linestyle='--')
-    axs[0].axvline(0, color='black', linewidth=0.5, linestyle='--')
-    axs[0].set_title('Feature Values')
-    axs[0].set_xlabel(best_shaps[0])
-    axs[0].set_ylabel(best_shaps[1])
-    axs[0].grid(True, linestyle='--', alpha=0.6)
-
-    axs[1].scatter(tp_shap_values[:, best_shap_idxs][:, 0], tp_shap_values[:, best_shap_idxs][:, 1],
-                   color='#44863E', alpha=0.8, label='True Positives')
-    axs[1].scatter(fp_shap_values[:, best_shap_idxs][:, 0], fp_shap_values[:, best_shap_idxs][:, 1],
-                   color='#DE6F7A', alpha=0.8, label='False Positives')
-    axs[1].axhline(0, color='black', linewidth=0.5, linestyle='--')
-    axs[1].axvline(0, color='black', linewidth=0.5, linestyle='--')
-    axs[1].set_title('Shapley Values')
-    axs[1].set_xlabel(best_shaps[0])
-    axs[1].set_ylabel(best_shaps[1])
-    axs[1].grid(True, linestyle='--', alpha=0.6)
-
-    handles, labels = axs[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(0.5, 0), ncol=2)
-    fig.suptitle('Comparison of Positive Samples in the Test Set')
-    plt.tight_layout()
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "comparison", "comparison_positive.png"), bbox_inches='tight')
-    plt.close()
-
-    # Negative samples comparison
-    fig, axs = plt.subplots(1, 2, figsize=(16, 6))
-
-    axs[0].scatter(tn_values[:, best_shap_idxs][:, 0], tn_values[:, best_shap_idxs][:, 1],
-                   color='#44863E', alpha=0.8, label='True Negatives')
-    axs[0].scatter(fp_values[:, best_shap_idxs][:, 0], fp_values[:, best_shap_idxs][:, 1],
-                   color='#DE6F7A', alpha=0.8, label='False Positives')
-    axs[0].axhline(0, color='black', linewidth=0.5, linestyle='--')
-    axs[0].axvline(0, color='black', linewidth=0.5, linestyle='--')
-    axs[0].set_title('Feature Values')
-    axs[0].set_xlabel(best_shaps[0])
-    axs[0].set_ylabel(best_shaps[1])
-    axs[0].grid(True, linestyle='--', alpha=0.6)
-
-    axs[1].scatter(tn_shap_values[:, best_shap_idxs][:, 0], tn_shap_values[:, best_shap_idxs][:, 1],
-                   color='#44863E', alpha=0.8, label='True Negative')
-    axs[1].scatter(fp_shap_values[:, best_shap_idxs][:, 0], fp_shap_values[:, best_shap_idxs][:, 1],
-                   color='#DE6F7A', alpha=0.8, label='False Positive')
-    axs[1].axhline(0, color='black', linewidth=0.5, linestyle='--')
-    axs[1].axvline(0, color='black', linewidth=0.5, linestyle='--')
-    axs[1].set_title('Shapley Values')
-    axs[1].set_xlabel(best_shaps[0])
-    axs[1].set_ylabel(best_shaps[1])
-    axs[1].grid(True, linestyle='--', alpha=0.6)
-
-    handles, labels = axs[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(0.5, 0), ncol=2)
-    fig.suptitle('Comparison of Negatives Samples in the Test Set')
-    plt.tight_layout()
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "comparison", "comparison_negative.png"), bbox_inches='tight')
-    plt.close()
+    # Negative samples comparison (test)
+    plot_comparison_scatter(
+        tn_values, fn_values,
+        tn_shap_values, fn_shap_values,
+        best_shap_idxs, best_shaps,
+        ['True Negatives', 'False Negatives'],
+        ['#44863E', '#DE6F7A'],
+        'Comparison of Negative Samples in the Test Set',
+        os.path.join(plots_dir, "local", "SHAP", "comparison", "comparison_negative_test.png")
+    )
 
 
-def _generate_shap_detail_plots(expected_value, scaled_test_data, train_features,
+def _generate_shap_detail_plots(expected_value, link, scaled_test_data, train_features,
                                 tp_shap_values, tp_values, tp_cluster,
                                 tn_shap_values, tn_values,
                                 fp_shap_values, fp_values,
@@ -616,129 +437,85 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, train_features
                                 gmm_to_ad_subtype_mapping, plots_dir):
     """Generate detailed SHAP plots for each confusion matrix quadrant."""
 
-    # True Positive plots
-    shap.plots.violin(
-        tp_shap_values,
-        features=(tp_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min()),
-        max_display=10,
-        feature_names=train_features.columns,
-        show=False
-    )
-    plt.title("True Positive")
-    plt.xlim(-4, 4)
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.png"), bbox_inches='tight')
-    plt.close()
+    # Normalize features for violin plots
+    tp_features_norm = (tp_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
+    tn_features_norm = (tn_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
+    fp_features_norm = (fp_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
+    fn_features_norm = (fn_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
 
-    shap.decision_plot(
-        expected_value,
-        tp_shap_values,
-        train_features.columns,
-        link="logit",
-        highlight=[index for index, value in enumerate(tp_cluster) if value in ["Atypical AD"]],
-        show=False
+    # True Positive plots
+    plot_shap_violin(
+        tp_shap_values, tp_features_norm, train_features.columns,
+        "True Positive",
+        os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.png")
     )
-    plt.title("True Positive")
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png"), bbox_inches='tight')
-    plt.close()
+
+    highlight_tp = [index for index, value in enumerate(tp_cluster) if value in ["Atypical AD"]]
+    plot_shap_decision(
+        expected_value, tp_shap_values, train_features.columns,
+        "True Positive",
+        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png"),
+        link=link, highlight=highlight_tp
+    )
 
     # True Negative plots
-    shap.plots.violin(
-        tn_shap_values,
-        features=(tn_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min()),
-        max_display=10,
-        feature_names=train_features.columns,
-        show=False
+    plot_shap_violin(
+        tn_shap_values, tn_features_norm, train_features.columns,
+        "True Negative",
+        os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tn.png")
     )
-    plt.title("True Negative")
-    plt.xlim(-4, 4)
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tn.png"), bbox_inches='tight')
-    plt.close()
 
-    shap.decision_plot(
-        expected_value,
-        tn_shap_values,
-        train_features.columns,
-        link="logit",
-        show=False
+    plot_shap_decision(
+        expected_value, tn_shap_values, train_features.columns,
+        "True Negative",
+        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.png"),
+        link=link, xlim=(0, 1)
     )
-    plt.title("True Negative")
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.png"), bbox_inches='tight')
-    plt.close()
 
     # False Positive plots
-    shap.plots.violin(
-        fp_shap_values,
-        features=(fp_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min()),
-        max_display=10,
-        feature_names=train_features.columns,
-        show=False
+    plot_shap_violin(
+        fp_shap_values, fp_features_norm, train_features.columns,
+        "False Positive",
+        os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fp.png")
     )
-    plt.title("False Positive")
-    plt.xlim(-4, 4)
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fp.png"), bbox_inches='tight')
-    plt.close()
 
-    shap.decision_plot(
-        expected_value,
-        fp_shap_values,
-        train_features.columns,
-        link="logit",
-        show=False
+    plot_shap_decision(
+        expected_value, fp_shap_values, train_features.columns,
+        "False Positive",
+        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.png"),
+        link=link, xlim=(0, 1)
     )
-    plt.title("False Positive")
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.png"), bbox_inches='tight')
-    plt.close()
 
     # False Negative plots
-    shap.plots.violin(
-        fn_shap_values,
-        features=(fn_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min()),
-        max_display=10,
-        feature_names=train_features.columns,
-        show=False
+    plot_shap_violin(
+        fn_shap_values, fn_features_norm, train_features.columns,
+        "False Negative",
+        os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.png")
     )
-    plt.title("False Negative")
-    plt.xlim(-4, 4)
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.png"), bbox_inches='tight')
-    plt.close()
 
     # FN cluster frequency
     fn_cluster_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in fn_cluster])
-
-    plt.figure(figsize=(10, 8))
-    plt.pie(
-        fn_cluster_labels.value_counts(normalize=True),
-        labels=fn_cluster_labels.value_counts(normalize=True).index,
-        colors=["C1", 'C0'],
-        autopct='%1.1f%%',
-        startangle=90,
-        pctdistance=0.85
+    plot_cluster_frequency_pie(
+        fn_cluster_labels,
+        'Relative Frequencies of Clusters in False Negative',
+        os.path.join(plots_dir, "clusters", "cluster_freq_fn.png")
     )
-    plt.title('Relative Frequencies of Clusters in False Negative', fontsize=16)
-    plt.axis('equal')
-    plt.savefig(os.path.join(plots_dir, "clusters", "cluster_freq_fn.png"), bbox_inches="tight")
-    plt.close()
 
-    highlight_idx = [index for index, value in enumerate(fn_cluster) if value in ["Atypical AD"]]
-
-    shap.decision_plot(
-        expected_value,
-        fn_shap_values,
-        train_features.columns,
-        link="logit",
-        highlight=highlight_idx,
-        show=False
+    highlight_fn = [index for index, value in enumerate(fn_cluster) if value in ["Atypical AD"]]
+    plot_shap_decision(
+        expected_value, fn_shap_values, train_features.columns,
+        "False Negative",
+        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png"),
+        link=link, xlim=(0, 1), highlight=highlight_fn
     )
-    plt.title("False Negative")
-    plt.savefig(os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png"), bbox_inches='tight')
-    plt.close()
 
 
 if __name__ == "__main__":
     """
     Example usage when running as a standalone script.
     """
-    from utils import read_subject_ids, load_data
+    from utils import read_subject_ids, load_data, train_model
+    import json
 
     # Configuration
     DATA_DIR = '../data/SaVAD_data/bound_with-mci-qc'
@@ -753,8 +530,34 @@ if __name__ == "__main__":
         dataset_path=DATASET_PATH,
     )
 
+    # Load best parameters
+    with open('../models/best_model_params_all_seeds.json', 'r') as f:
+        all_params = json.load(f)
+
+    # Train all models
+    trained_models = []
+    for model_name, param_info in all_params.items():
+        print(f"Training {model_name}...")
+        model_details = train_model(
+            model_name,
+            param_info['best_params'],
+            train_features,
+            train_labels,
+            test_features,
+            test_labels
+        )
+        trained_models.append(model_details)
+
+    # Get best model
+    best_model = max(trained_models, key=lambda x: x['test_auc'])
+
+    print(f"\nBest Model: {best_model['name']}")
+    print(f"Test AUC: {best_model['test_auc']:.4f}")
+    print(f"Test Accuracy: {best_model['test_accuracy']:.4f}")
+
     # Run SHAP analysis
     results = perform_shap_analysis(
+        best_model,
         train_features,
         train_labels,
         test_features,
@@ -768,7 +571,3 @@ if __name__ == "__main__":
     print(f"\nBest Model: {results['best_model_info']['name']}")
     print(f"Test AUC: {results['best_model_info']['test_auc']:.4f}")
     print(f"Test Accuracy: {results['best_model_info']['test_accuracy']:.4f}")
-
-    print("\nAll Models Performance:")
-    for model in results['model_metrics']:
-        print(f"  {model['model_name']}: AUC={model['test_auc']:.4f}, Acc={model['test_accuracy']:.4f}")

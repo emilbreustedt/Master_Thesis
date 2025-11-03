@@ -1,6 +1,12 @@
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import RobustScaler
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import roc_auc_score, accuracy_score
+from sklearn.naive_bayes import GaussianNB
+from sklearn.linear_model import LogisticRegression
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.neural_network import MLPClassifier
+from sklearn.svm import SVC
 import time
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -89,6 +95,84 @@ def load_data(train_subject_ids, dataset_path, gradients=True, identifier=False)
 
     return train_features, train_labels, test_features, test_labels
 
+
+def train_model(model_name, params, train_features, train_labels, test_features, test_labels):
+    """
+    Train a model with given parameters and return model details with metrics.
+
+    Parameters:
+    -----------
+    model_name : str
+        Name of the model to train
+    params : dict
+        Model parameters (without 'clf__' prefix)
+    train_features : pd.DataFrame
+        Training features
+    train_labels : pd.Series
+        Training labels
+    test_features : pd.DataFrame
+        Test features
+    test_labels : pd.Series
+        Test labels
+
+    Returns:
+    --------
+    dict : Model details including pipeline and metrics
+    """
+    # Map model names to classifier instances
+    model_map = {
+        "Naive Bayes": GaussianNB,
+        "Logistic Regression": LogisticRegression,
+        "Decision Tree": DecisionTreeClassifier,
+        "Random Forest": RandomForestClassifier,
+        "Gradient Boosting": GradientBoostingClassifier,
+        "MLP Classifier": MLPClassifier,
+        "SVC": SVC
+    }
+
+    if model_name not in model_map:
+        raise ValueError(f"Unknown model name: {model_name}")
+
+    # Create classifier with parameters
+    clf_class = model_map[model_name]
+
+    # Add random_state to parameters if applicable (for reproducibility)
+    if model_name in ["Logistic Regression", "Decision Tree", "Random Forest",
+                      "Gradient Boosting", "MLP Classifier", "SVC"]:
+        if 'random_state' not in params:
+            params = {**params, 'random_state': 42}
+
+    # Special handling for specific models
+    if model_name == "MLP Classifier":
+        if 'max_iter' not in params:
+            params = {**params, 'max_iter': 1000}
+        if 'early_stopping' not in params:
+            params = {**params, 'early_stopping': True}
+    elif model_name == "Logistic Regression":
+        if 'max_iter' not in params:
+            params = {**params, 'max_iter': 1000}
+    elif model_name == "SVC":
+        if 'probability' not in params:
+            params = {**params, 'probability': True}
+
+    clf = clf_class(**params)
+
+    # Create pipeline with scaler and classifier
+    pipe = Pipeline([
+        ('scaler', RobustScaler()),
+        ('clf', clf)
+    ])
+
+    # Train the model
+    pipe.fit(train_features, train_labels)
+
+    # Evaluate the model
+    model_details = evaluate_model(pipe, model_name, train_features, train_labels,
+                                   test_features, test_labels)
+
+    return model_details
+
+
 def load_trained_models(models_file, params_file):
     """
     Load all trained models and their parameters.
@@ -106,8 +190,8 @@ def load_trained_models(models_file, params_file):
     
     return loaded_models, params_info
 
-def evaluate_loaded_model(model_pipeline, model_name, train_features, train_labels, 
-                          test_features, test_labels):
+def evaluate_model(model_pipeline, model_name, train_features, train_labels,
+                   test_features, test_labels):
     """
     Calculates metrics and probabilities for a model
     """

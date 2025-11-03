@@ -14,12 +14,10 @@ Gemacht:
 
 
 # Coden
-Akkut: Shapley Expected Value fixen --> Logink bei Gradboost
 
-Andere Datensätze
-1. Train/Test IO
-2. Wie generalisieren ? 
- --> Training auf einem Seed (366), Kontrolle mit allen anderen
+Clustering and PCA in die pipeline
+
+
 
 Optional: 
 QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
@@ -30,5 +28,8 @@ Prüfungsordnung Masterarbeit
 
 
 # Fragen: 
-Unterschiedliche Anzahl 366?
 Gradients fehlen
+
+
+
+--> Shapley values der Test-Samples sammeln und unterschied anschauen
