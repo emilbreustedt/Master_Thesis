@@ -228,22 +228,28 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
     else:
     '''
     print(f"Calculating SHAP values for {current_model['name']}...")
-        
-    explainer = shap.Explainer(current_model["model"]["clf"])
-    shap_values_train = explainer.shap_values(scaled_train_data)
-    shap_values_test = explainer.shap_values(scaled_test_data)
-    if len(shap_values_train.shape) > 2:
-        shap_values_train = shap_values_train[:,:,1]
-        shap_values_test = shap_values_test[:,:,1]
-    expected_value = explainer.expected_value[1]
-    '''
+    try: 
+        explainer = shap.Explainer(current_model["model"]["clf"])
+        shap_values_train = explainer.shap_values(scaled_train_data)
+        shap_values_test = explainer.shap_values(scaled_test_data)
+        expected_value = explainer.expected_value[-1]
+    
     except:
-        explainer = shap.Explainer(current_model["model"]["clf"].predict, scaled_train_data)
+        explainer = shap.Explainer(current_model["model"]["clf"].predict_proba, scaled_train_data)
         shap_values_train = explainer.shap_values(scaled_train_data)
         shap_values_test = explainer.shap_values(scaled_test_data)
         expected_value = current_model["model"]["clf"].predict(scaled_train_data).mean()
-        
     
+    if len(shap_values_train.shape) > 2:
+        shap_values_train = shap_values_train[:,:,1]
+        shap_values_test = shap_values_test[:,:,1]
+    
+    if current_model['name'] == "Gradient Boosting":
+        link = "logit"
+    else: 
+        link = "identity"
+           
+    '''
     # Save SHAP values using shap
     print(f"Saving SHAP values to cache...")
     with open(shap_train_file, 'wb') as f:
@@ -254,7 +260,7 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
     
     print(f"SHAP values calculated and saved to {shap_dir}")
         '''
-    return shap_values_train, shap_values_test, expected_value
+    return shap_values_train, shap_values_test, expected_value, link
 
 '''
 Clusters
