@@ -366,18 +366,23 @@ def get_scaled_medians(data_scaled, clusters):
 def get_cm_data(setting, scaled_data, shaps, prediction, labels, gmm, shap_idxs):
     """
     Returns idx, values, shaps and cluster for a specific quadrant in the confusion matrix.
+    Handles cases where no samples exist for a particular quadrant.
     """
     # Get indices and feature values depending on setting
-    idxs = (prediction == setting[0]) & (labels == setting[1]) 
-    
+    idxs = (prediction == setting[0]) & (labels == setting[1])
+
     values = scaled_data[idxs]
-        
+
     # Get corresponding shap values
     shaps = shaps[idxs]
-    
+
     # Get corresponding clusters
-    cluster = gmm.predict(shaps[:, shap_idxs])
-    
+    # If no samples exist for this quadrant, return empty array
+    if len(shaps) == 0:
+        cluster = np.array([], dtype=int)
+    else:
+        cluster = gmm.predict(shaps[:, shap_idxs])
+
     return idxs, values, shaps, cluster
 
 # Custom Separation Score
@@ -385,19 +390,26 @@ def cluster_separation_score(tp_clusters, fp_clusters):
     """
     Score is highest when TP and FP are in opposite clusters.
     Returns value between 0 and 1, where 1 = perfect separation.
+    Returns NaN if either cluster array is empty (cannot evaluate separation).
     """
+    # Handle empty arrays - cannot evaluate separation without both groups
+    if len(tp_clusters) == 0 or len(fp_clusters) == 0:
+        return np.nan
+
+    total_samples = len(tp_clusters) + len(fp_clusters)
+
     # Count distribution across clusters
     tp_in_cluster_0 = (tp_clusters == 0).sum()
     tp_in_cluster_1 = (tp_clusters == 1).sum()
     fp_in_cluster_0 = (fp_clusters == 0).sum()
     fp_in_cluster_1 = (fp_clusters == 1).sum()
-    
+
     # Calculate separation for both possible alignments
     # Alignment 1: TP mainly in cluster 0, FP mainly in cluster 1
-    separation_1 = (tp_in_cluster_0 + fp_in_cluster_1) / (len(tp_clusters) + len(fp_clusters))
-    
+    separation_1 = (tp_in_cluster_0 + fp_in_cluster_1) / total_samples
+
     # Alignment 2: TP mainly in cluster 1, FP mainly in cluster 0
-    separation_2 = (tp_in_cluster_1 + fp_in_cluster_0) / (len(tp_clusters) + len(fp_clusters))
-    
+    separation_2 = (tp_in_cluster_1 + fp_in_cluster_0) / total_samples
+
     # Return the best separation
     return max(separation_1, separation_2)

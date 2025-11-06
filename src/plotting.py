@@ -494,3 +494,130 @@ def plot_nested_confusion_pie(group1_cluster_labels, group2_cluster_labels,
     plt.legend(handles=legend_patches, loc="best")
     plt.savefig(save_path, bbox_inches="tight")
     plt.close()
+
+
+# ============================================================================
+# PCA Analysis Plotting Functions
+# ============================================================================
+
+def plot_pca_shap_comparison(
+    pc_loadings,
+    shap_values,
+    feature_names,
+    n_components=6,
+    n_top_features=10,
+    save_path='pca_shap_comparison.png'
+):
+    """
+    Plot PCA loadings vs SHAP values for multiple principal components.
+
+    Parameters:
+    -----------
+    pc_loadings : np.ndarray
+        PCA loadings array of shape (n_components, n_features)
+    shap_values : np.ndarray
+        SHAP values array of shape (n_samples, n_features)
+    feature_names : list or pd.Index
+        Names of features
+    n_components : int
+        Number of components to plot
+    n_top_features : int
+        Number of top features to highlight
+    save_path : str
+        Path to save the figure
+    """
+    import matplotlib.cm as cm
+
+    # Create subplots
+    fig, axes = plt.subplots(2, 3, figsize=(14, 10))
+    axes = axes.flatten()
+
+    # Get top features by absolute average Shapley importance
+    top_features_idx = np.argsort(np.abs(shap_values).mean(axis=0))[-n_top_features:][::-1]
+
+    # Generate colors for top features
+    colors = cm.rainbow(np.linspace(0, 1, len(top_features_idx)))
+    color_map = {idx: colors[i] for i, idx in enumerate(top_features_idx)}
+
+    # Plot each PC
+    for i, ax in enumerate(axes):
+        if i >= n_components:
+            ax.set_visible(False)
+            continue
+
+        # Plot only top features
+        for color_idx, feat_idx in enumerate(top_features_idx):
+            pc_loading = pc_loadings[i, feat_idx]
+            shapley_vals = np.abs(shap_values[:, feat_idx])  # All Shapley values for this feature
+
+            # Plot all points for this feature with consistent color
+            ax.scatter([pc_loading] * len(shapley_vals),
+                      shapley_vals,
+                      alpha=0.5, s=20,
+                      color=colors[color_idx])
+
+        ax.set_xlabel(f'|PC{i+1} Loading| (from train)')
+        ax.set_ylabel('|Shapley Value| (test samples)')
+        ax.set_title(f'PC{i+1} vs Shapley Values')
+        ax.grid(True, alpha=0.3)
+
+    # Create legend with top features
+    legend_elements = [mpatches.Patch(facecolor=colors[i], label=str(feature_names[idx]))
+                      for i, idx in enumerate(top_features_idx)]
+
+    # Add single legend for entire figure
+    fig.legend(handles=legend_elements, bbox_to_anchor=(1.02, 0.5),
+              loc='center left', fontsize=9, title=f'Top {n_top_features} Features')
+
+    plt.tight_layout()
+    plt.savefig(save_path, bbox_inches='tight', dpi=300)
+    plt.close()
+
+
+def plot_pca_loadings_comparison(
+    comparison_df,
+    n_components=3,
+    save_path='pca_loadings_comparison.png'
+):
+    """
+    Plot comparison of PCA loadings and Shapley importance.
+
+    Parameters:
+    -----------
+    comparison_df : pd.DataFrame
+        DataFrame with feature comparison metrics
+    n_components : int
+        Number of PCs to include in the plot
+    save_path : str
+        Path to save the figure
+    """
+    # Select top features by Shapley importance
+    top_features_df = comparison_df.nlargest(15, 'Shapley').copy()
+
+    fig, axes = plt.subplots(1, n_components, figsize=(15, 5))
+    if n_components == 1:
+        axes = [axes]
+
+    for i, ax in enumerate(axes):
+        pc_col = f'PC{i+1}_Loading'
+
+        # Create bar plot
+        x_pos = np.arange(len(top_features_df))
+        width = 0.35
+
+        ax.bar(x_pos - width/2, top_features_df['Shapley'], width,
+              label='Shapley Importance', alpha=0.8, color='steelblue')
+        ax.bar(x_pos + width/2, top_features_df[pc_col], width,
+              label=f'PC{i+1} Loading', alpha=0.8, color='coral')
+
+        ax.set_xlabel('Features')
+        ax.set_ylabel('Absolute Value')
+        ax.set_title(f'Shapley vs PC{i+1} Loading\n(Top 15 Features by Shapley)')
+        ax.set_xticks(x_pos)
+        ax.set_xticklabels(top_features_df['Feature'], rotation=45, ha='right')
+        ax.legend()
+        ax.grid(True, alpha=0.3, axis='y')
+
+    plt.tight_layout()
+    plt.savefig(save_path, bbox_inches='tight', dpi=300)
+    plt.close()

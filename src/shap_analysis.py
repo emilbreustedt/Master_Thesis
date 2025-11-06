@@ -53,13 +53,13 @@ from plotting import (
 
 def perform_shap_analysis(
     best_model,
-    train_features,
     train_labels,
-    test_features,
     test_labels,
     plots_dir='../plots',
     split_name=None,
-    verbose=True
+    verbose=True,
+    scaled_train_data=None,
+    scaled_test_data=None
 ):
     """
     Perform SHAP analysis on the best trained model.
@@ -68,13 +68,9 @@ def perform_shap_analysis(
     -----------
     best_model : dict
         Dictionary containing the best model details (from train_model())
-        Must include 'name', 'model', 'test_auc', 'test_accuracy', etc.
-    train_features : pd.DataFrame
-        Training feature data
+        Must include 'name', 'model', 'test_auc', 'test_accuracy', 'feature_names'
     train_labels : pd.Series
         Training labels (True=pMCI, False=sMCI)
-    test_features : pd.DataFrame
-        Test feature data
     test_labels : pd.Series
         Test labels (True=pMCI, False=sMCI)
     plots_dir : str
@@ -83,6 +79,10 @@ def perform_shap_analysis(
         Name of the split (used to create split-specific subfolders)
     verbose : bool
         Whether to print progress information
+    scaled_train_data : np.ndarray, required
+        Pre-scaled training data.
+    scaled_test_data : np.ndarray, required
+        Pre-scaled test data.
 
     Returns:
     --------
@@ -92,6 +92,10 @@ def perform_shap_analysis(
         - 'shap_values_test': SHAP values for test set
         - 'best_gmm': Best GMM clustering model
         - 'best_shap_idxs': Indices of best SHAP features for clustering
+        - 'scaled_train_data': Scaled training data (for reuse)
+        - 'scaled_test_data': Scaled test data (for reuse)
+        - 'train_predictions': Model predictions on training set
+        - 'test_predictions': Model predictions on test set
     """
 
     if verbose:
@@ -119,15 +123,16 @@ def perform_shap_analysis(
     current_model = best_model
     clf = current_model["model"]["clf"]
     scaler = current_model["model"]["scaler"]
+    feature_names = current_model.get('feature_names')
 
     if verbose:
         print(f"\nUsing best model: {current_model['name']}")
         print(f"  Test AUC: {current_model['test_auc']:.4f}")
         print(f"  Test Accuracy: {current_model['test_accuracy']:.4f}")
 
-    # Scale data
-    scaled_train_data = scaler.transform(train_features)
-    scaled_test_data = scaler.transform(test_features)
+    # Validate that required scaled data is provided
+    if scaled_train_data is None or scaled_test_data is None:
+        raise ValueError("scaled_train_data and scaled_test_data must be provided to perform_shap_analysis()")
 
     # Make predictions
     train_predictions = clf.predict(scaled_train_data)
@@ -160,7 +165,7 @@ def perform_shap_analysis(
     plot_shap_violin(
         shap_values_test,
         scaled_test_data,
-        train_features.columns,
+        feature_names,
         "SHAP Violin Plot - Test Data",
         os.path.join(plots_dir, "local", "SHAP", "violin", "violin.png")
     )
@@ -255,14 +260,14 @@ def perform_shap_analysis(
         os.path.join(plots_dir, "clusters", "cluster_performance.png")
     )
 
-    best_shaps = train_features.columns[best_shap_idxs]
+    best_shaps = [feature_names[idx] for idx in best_shap_idxs]
 
     if verbose:
         print(f"\nBest clustering configuration:")
         print(f"  Calinski-Harabasz Score: {best_score:.2f}")
         print(f"  Number of clusters: {best_n_clusters}")
         print(f"  Number of SHAP values: {best_n_shaps}")
-        print(f"  Best features: {best_shaps.values}")
+        print(f"  Best features: {best_shaps}")
 
     # Slice and predict clusters
     shap_values_train_positive = shap_values_train_positive[:, best_shap_idxs]
@@ -277,7 +282,7 @@ def perform_shap_analysis(
 
     cluster_medians = scaler.inverse_transform(cluster_medians)
     cluster_medians = cluster_medians[:, best_shap_idxs]
-    cluster_medians = pd.DataFrame(cluster_medians, columns=train_features.columns[best_shap_idxs])
+    cluster_medians = pd.DataFrame(cluster_medians, columns=[feature_names[idx] for idx in best_shap_idxs])
     cluster_medians.index.name = 'Cluster'
 
     if verbose:
@@ -372,7 +377,7 @@ def perform_shap_analysis(
 
     # Generate individual SHAP plots for each CM quadrant
     _generate_shap_detail_plots(
-        expected_value, link, scaled_test_data, train_features,
+        expected_value, link, scaled_test_data, feature_names,
         tp_shap_values, tp_values, tp_cluster,
         tn_shap_values, tn_values,
         fp_shap_values, fp_values,
@@ -397,7 +402,11 @@ def perform_shap_analysis(
         'shap_values_test': shap_values_test,
         'best_gmm': best_gmm,
         'best_shap_idxs': best_shap_idxs,
-        'best_n_clusters': best_n_clusters
+        'best_n_clusters': best_n_clusters,
+        'scaled_train_data': scaled_train_data,
+        'scaled_test_data': scaled_test_data,
+        'train_predictions': train_predictions,
+        'test_predictions': test_predictions
     }
 
 
@@ -429,7 +438,7 @@ def _generate_comparison_plots(tp_values, fp_values, tp_shap_values, fp_shap_val
     )
 
 
-def _generate_shap_detail_plots(expected_value, link, scaled_test_data, train_features,
+def _generate_shap_detail_plots(expected_value, link, scaled_test_data, feature_names,
                                 tp_shap_values, tp_values, tp_cluster,
                                 tn_shap_values, tn_values,
                                 fp_shap_values, fp_values,
@@ -445,14 +454,14 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, train_fe
 
     # True Positive plots
     plot_shap_violin(
-        tp_shap_values, tp_features_norm, train_features.columns,
+        tp_shap_values, tp_features_norm, feature_names,
         "True Positive",
         os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.png")
     )
 
     highlight_tp = [index for index, value in enumerate(tp_cluster) if value in ["Atypical AD"]]
     plot_shap_decision(
-        expected_value, tp_shap_values, train_features.columns,
+        expected_value, tp_shap_values, feature_names,
         "True Positive",
         os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png"),
         link=link, highlight=highlight_tp
@@ -460,13 +469,13 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, train_fe
 
     # True Negative plots
     plot_shap_violin(
-        tn_shap_values, tn_features_norm, train_features.columns,
+        tn_shap_values, tn_features_norm, feature_names,
         "True Negative",
         os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tn.png")
     )
 
     plot_shap_decision(
-        expected_value, tn_shap_values, train_features.columns,
+        expected_value, tn_shap_values, feature_names,
         "True Negative",
         os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.png"),
         link=link, xlim=(0, 1)
@@ -474,13 +483,13 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, train_fe
 
     # False Positive plots
     plot_shap_violin(
-        fp_shap_values, fp_features_norm, train_features.columns,
+        fp_shap_values, fp_features_norm, feature_names,
         "False Positive",
         os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fp.png")
     )
 
     plot_shap_decision(
-        expected_value, fp_shap_values, train_features.columns,
+        expected_value, fp_shap_values, feature_names,
         "False Positive",
         os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.png"),
         link=link, xlim=(0, 1)
@@ -488,7 +497,7 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, train_fe
 
     # False Negative plots
     plot_shap_violin(
-        fn_shap_values, fn_features_norm, train_features.columns,
+        fn_shap_values, fn_features_norm, feature_names,
         "False Negative",
         os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.png")
     )
@@ -503,7 +512,7 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, train_fe
 
     highlight_fn = [index for index, value in enumerate(fn_cluster) if value in ["Atypical AD"]]
     plot_shap_decision(
-        expected_value, fn_shap_values, train_features.columns,
+        expected_value, fn_shap_values, feature_names,
         "False Negative",
         os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png"),
         link=link, xlim=(0, 1), highlight=highlight_fn
@@ -555,14 +564,22 @@ if __name__ == "__main__":
     print(f"Test AUC: {best_model['test_auc']:.4f}")
     print(f"Test Accuracy: {best_model['test_accuracy']:.4f}")
 
+    # Add feature names to best_model
+    best_model['feature_names'] = train_features.columns.tolist()
+
+    # Scale data for SHAP analysis
+    scaler = best_model["model"]["scaler"]
+    scaled_train_data = scaler.transform(train_features)
+    scaled_test_data = scaler.transform(test_features)
+
     # Run SHAP analysis
     results = perform_shap_analysis(
         best_model,
-        train_features,
         train_labels,
-        test_features,
         test_labels,
-        verbose=True
+        verbose=True,
+        scaled_train_data=scaled_train_data,
+        scaled_test_data=scaled_test_data
     )
 
     print("\n" + "="*60)
