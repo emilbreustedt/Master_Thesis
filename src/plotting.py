@@ -621,3 +621,138 @@ def plot_pca_loadings_comparison(
     plt.tight_layout()
     plt.savefig(save_path, bbox_inches='tight', dpi=300)
     plt.close()
+
+
+# ============================================================================
+# Summary Plotting Functions for Main Analysis
+# ============================================================================
+
+def plot_model_performance_lines(metrics_df, save_path,
+                                  reference_auc=0.927, reference_acc=0.846):
+    """
+    Plot line plots showing model performance across all splits.
+    Creates two subplots: one for test AUC and one for test accuracy.
+
+    Parameters:
+    -----------
+    metrics_df : pd.DataFrame
+        DataFrame containing model metrics with columns:
+        'model_name', 'split', 'test_auc', 'test_accuracy'
+    save_path : str
+        Full path to save the figure
+    reference_auc : float, optional
+        Reference AUC value to plot as horizontal line (default: 0.927)
+    reference_acc : float, optional
+        Reference accuracy value to plot as horizontal line (default: 0.846)
+    """
+    # Get unique models and create color palette
+    unique_models = metrics_df['model_name'].unique()
+    num_models = len(unique_models)
+    colors = plt.cm.tab20(np.linspace(0, 1, num_models))
+    model_colors = {model: colors[i] for i, model in enumerate(unique_models)}
+
+    # Create figure with 2 subplots (one for AUC, one for Accuracy)
+    fig, axes = plt.subplots(2, 1, figsize=(20, 14))
+
+    # Sort splits numerically for better visualization
+    sorted_splits = sorted(metrics_df['split'].unique(), key=lambda x: int(x))
+
+    # Plot 1: Test AUC across all splits
+    ax1 = axes[0]
+    for model_name in unique_models:
+        model_data = metrics_df[metrics_df['model_name'] == model_name].copy()
+        model_data['split_int'] = model_data['split'].astype(int)
+        model_data = model_data.sort_values('split_int')
+
+        ax1.plot(model_data['split'], model_data['test_auc'],
+                 marker='o', label=model_name, alpha=0.7,
+                 linewidth=1.5, markersize=4, color=model_colors[model_name])
+
+    ax1.set_xlabel('Split', fontsize=14)
+    ax1.set_ylabel('Test AUC', fontsize=14)
+    ax1.set_title('Test AUC Across All Splits for All Models', fontsize=16, fontweight='bold')
+    ax1.legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=10)
+    ax1.grid(True, alpha=0.3)
+    ax1.axhline(y=reference_auc, color='red', linestyle='--', linewidth=2,
+                alpha=0.5, label='Original AUC')
+
+    # Adjust x-axis labels
+    ax1.set_xticks(range(0, len(sorted_splits), max(1, len(sorted_splits)//20)))
+    ax1.set_xticklabels([sorted_splits[i] for i in range(0, len(sorted_splits), max(1, len(sorted_splits)//20))],
+                         rotation=45, ha='right')
+
+    # Plot 2: Test Accuracy across all splits
+    ax2 = axes[1]
+    for model_name in unique_models:
+        model_data = metrics_df[metrics_df['model_name'] == model_name].copy()
+        model_data['split_int'] = model_data['split'].astype(int)
+        model_data = model_data.sort_values('split_int')
+
+        ax2.plot(model_data['split'], model_data['test_accuracy'],
+                 marker='o', label=model_name, alpha=0.7,
+                 linewidth=1.5, markersize=4, color=model_colors[model_name])
+
+    ax2.set_xlabel('Split', fontsize=14)
+    ax2.set_ylabel('Test Accuracy', fontsize=14)
+    ax2.set_title('Test Accuracy Across All Splits for All Models', fontsize=16, fontweight='bold')
+    ax2.legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=10)
+    ax2.grid(True, alpha=0.3)
+    ax2.axhline(y=reference_acc, color='pink', linestyle='--', linewidth=2,
+                alpha=0.5, label='Original Accuracy')
+
+    # Adjust x-axis labels
+    ax2.set_xticks(range(0, len(sorted_splits), max(1, len(sorted_splits)//20)))
+    ax2.set_xticklabels([sorted_splits[i] for i in range(0, len(sorted_splits), max(1, len(sorted_splits)//20))],
+                         rotation=45, ha='right')
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+
+def plot_model_performance_boxplots(metrics_df, save_path,
+                                     reference_auc=0.927, reference_acc=0.846):
+    """
+    Plot box plots showing distribution of model performance across all splits.
+    Creates two subplots: one for test AUC and one for test accuracy.
+
+    Parameters:
+    -----------
+    metrics_df : pd.DataFrame
+        DataFrame containing model metrics with columns:
+        'model_name', 'test_auc', 'test_accuracy'
+    save_path : str
+        Full path to save the figure
+    reference_auc : float, optional
+        Reference AUC value to plot as horizontal line (default: 0.927)
+    reference_acc : float, optional
+        Reference accuracy value to plot as horizontal line (default: 0.846)
+    """
+    # Create box plots to show distribution of performance across splits
+    fig, axes = plt.subplots(1, 2, figsize=(18, 6))
+
+    # Box plot for Test AUC
+    ax1 = axes[0]
+    metrics_df.boxplot(column='test_auc', by='model_name', ax=ax1, rot=45)
+    ax1.set_title('Distribution of Test AUC Across All Splits by Model',
+                  fontsize=14, fontweight='bold')
+    ax1.set_xlabel('Model', fontsize=12)
+    ax1.set_ylabel('Test AUC', fontsize=12)
+    ax1.axhline(y=reference_auc, color='red', linestyle='--', linewidth=2,
+                alpha=0.5, label='Original AUC')
+    plt.suptitle('')  # Remove automatic title
+
+    # Box plot for Test Accuracy
+    ax2 = axes[1]
+    metrics_df.boxplot(column='test_accuracy', by='model_name', ax=ax2, rot=45)
+    ax2.set_title('Distribution of Test Accuracy Across All Splits by Model',
+                  fontsize=14, fontweight='bold')
+    ax2.set_xlabel('Model', fontsize=12)
+    ax2.set_ylabel('Test Accuracy', fontsize=12)
+    ax2.axhline(y=reference_acc, color='pink', linestyle='--', linewidth=2,
+                alpha=0.5, label='Original Accuracy')
+    plt.suptitle('')  # Remove automatic title
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()

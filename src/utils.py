@@ -74,7 +74,7 @@ def load_data(train_subject_ids, dataset_path, gradients=True, identifier=False)
     # Define column suffixes to include
     suffixes = ['z-score_out']
     if gradients:
-        suffixes.append('z-score_scaled_gradient')
+        suffixes.append('z-score_delta')
 
     # Select feature columns
     train_features = train_df[[col for col in train_df.columns if any(col.endswith(s) for s in suffixes)]]
@@ -86,8 +86,8 @@ def load_data(train_subject_ids, dataset_path, gradients=True, identifier=False)
         test_features['ID'] = test_df['PTID'] + '_' + test_df['days_since_baseline_out'].str.replace(' days', '') + '_' + test_df['UIID_out']
 
     # Clean up column names
-    train_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").replace("_", " ").strip() for col in train_features.columns]
-    test_features.columns = [col.replace("z-score_out", "").replace("z-score_scaled_gradient", "gradient").replace("_", " ").strip() for col in test_features.columns]
+    train_features.columns = [col.replace("z-score_out", "").replace("z-score_delta", "gradient").replace("_", " ").strip() for col in train_features.columns]
+    test_features.columns = [col.replace("z-score_out", "").replace("z-score_delta", "gradient").replace("_", " ").strip() for col in test_features.columns]
 
     # Convert labels: 'pMCI' -> True, 'sMCI' -> False
     train_labels = train_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})

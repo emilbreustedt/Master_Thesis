@@ -15,9 +15,7 @@ Gemacht:
 
 # Coden
 
-Clustering and PCA in die pipeline
-
-
+380 min Sequential 
 
 Optional: 
 QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
