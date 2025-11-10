@@ -105,7 +105,10 @@ def train_model(model_name, params, train_features, train_labels, test_features,
     model_name : str
         Name of the model to train
     params : dict
-        Model parameters (without 'clf__' prefix)
+        Model parameters. Can contain:
+        - 'best_params': Optimized hyperparameters (without 'clf__' prefix)
+        - 'custom_params': Custom parameters like max_iter, early_stopping, probability, random_state
+        Or just a flat dict of parameters (for backward compatibility)
     train_features : pd.DataFrame
         Training features
     train_labels : pd.Series
@@ -136,26 +139,36 @@ def train_model(model_name, params, train_features, train_labels, test_features,
     # Create classifier with parameters
     clf_class = model_map[model_name]
 
-    # Add random_state to parameters if applicable (for reproducibility)
-    if model_name in ["Logistic Regression", "Decision Tree", "Random Forest",
-                      "Gradient Boosting", "MLP Classifier", "SVC"]:
-        if 'random_state' not in params:
-            params = {**params, 'random_state': 42}
+    # Handle both old format (flat dict) and new format (with best_params and custom_params)
+    if 'best_params' in params:
+        # New format: extract optimized and custom parameters separately
+        model_params = {**params['best_params']}
+        if 'custom_params' in params and params['custom_params']:
+            model_params.update(params['custom_params'])
+    else:
+        # Old format: use params as-is
+        model_params = {**params}
 
-    # Special handling for specific models
-    if model_name == "MLP Classifier":
-        if 'max_iter' not in params:
-            params = {**params, 'max_iter': 1000}
-        if 'early_stopping' not in params:
-            params = {**params, 'early_stopping': True}
-    elif model_name == "Logistic Regression":
-        if 'max_iter' not in params:
-            params = {**params, 'max_iter': 1000}
-    elif model_name == "SVC":
-        if 'probability' not in params:
-            params = {**params, 'probability': True}
+        # Add default custom parameters for backward compatibility
+        if model_name in ["Logistic Regression", "Decision Tree", "Random Forest",
+                          "Gradient Boosting", "MLP Classifier", "SVC"]:
+            if 'random_state' not in model_params:
+                model_params['random_state'] = 42
 
-    clf = clf_class(**params)
+        # Special handling for specific models
+        if model_name == "MLP Classifier":
+            if 'max_iter' not in model_params:
+                model_params['max_iter'] = 1000
+            if 'early_stopping' not in model_params:
+                model_params['early_stopping'] = True
+        elif model_name == "Logistic Regression":
+            if 'max_iter' not in model_params:
+                model_params['max_iter'] = 1000
+        elif model_name == "SVC":
+            if 'probability' not in model_params:
+                model_params['probability'] = True
+
+    clf = clf_class(**model_params)
 
     # Create pipeline with scaler and classifier
     pipe = Pipeline([
@@ -312,39 +325,51 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
     else:
     '''
     print(f"Calculating SHAP values for {current_model['name']}...")
-    try: 
+    
+    # Tree Explainer 
+    try:
         explainer = shap.Explainer(current_model["model"]["clf"])
         shap_values_train = explainer.shap_values(scaled_train_data)
         shap_values_test = explainer.shap_values(scaled_test_data)
         expected_value = explainer.expected_value[-1]
-    
-    except:
+
+    except: 
         explainer = shap.Explainer(current_model["model"]["clf"].predict_proba, scaled_train_data)
         shap_values_train = explainer.shap_values(scaled_train_data)
         shap_values_test = explainer.shap_values(scaled_test_data)
-        expected_value = current_model["model"]["clf"].predict(scaled_train_data).mean()
+        expected_value = current_model["model"]["clf"].predict_proba(scaled_train_data).mean(axis=0)[-1]
     
+    # Convert Gradient Boosting raw output to probability 
+    if current_model["name"] == "Gradient Boosting":
+        
+        def logit_to_prob(logit):
+            return 1 / (1 + np.exp(-logit))
+        
+        # Convert to probability contributions
+        shap_values_train = logit_to_prob(expected_value + shap_values_train) - logit_to_prob(expected_value)
+        shap_values_test = logit_to_prob(expected_value + shap_values_test) - logit_to_prob(expected_value)
+
+        expected_value = logit_to_prob(expected_value)
+        
+        
+    # Random Forest
     if len(shap_values_train.shape) > 2:
         shap_values_train = shap_values_train[:,:,1]
         shap_values_test = shap_values_test[:,:,1]
+
     
-    if current_model['name'] == "Gradient Boosting":
-        link = "logit"
-    else: 
-        link = "identity"
-           
     '''
     # Save SHAP values using shap
     print(f"Saving SHAP values to cache...")
     with open(shap_train_file, 'wb') as f:
         pickle.dump(shap_values_train, f)
-    
+
     with open(shap_test_file, 'wb') as f:
         pickle.dump(shap_values_test, f)
-    
+
     print(f"SHAP values calculated and saved to {shap_dir}")
-        '''
-    return shap_values_train, shap_values_test, expected_value, link
+    '''
+    return shap_values_train, shap_values_test, expected_value
 
 '''
 Clusters
@@ -363,7 +388,7 @@ def get_scaled_medians(data_scaled, clusters):
 
 
 # Get Data, Shaps and Clusters for CM Quadrant
-def get_cm_data(setting, scaled_data, shaps, prediction, labels, gmm, shap_idxs):
+def get_cm_data(setting, scaled_data, shaps, prediction, labels, gmm=None, shap_idxs=None):
     """
     Returns idx, values, shaps and cluster for a specific quadrant in the confusion matrix.
     Handles cases where no samples exist for a particular quadrant.
@@ -378,7 +403,7 @@ def get_cm_data(setting, scaled_data, shaps, prediction, labels, gmm, shap_idxs)
 
     # Get corresponding clusters
     # If no samples exist for this quadrant, return empty array
-    if len(shaps) == 0:
+    if len(shaps) == 0 or gmm is None:
         cluster = np.array([], dtype=int)
     else:
         cluster = gmm.predict(shaps[:, shap_idxs])

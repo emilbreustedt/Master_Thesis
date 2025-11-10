@@ -19,7 +19,11 @@ Gemacht:
 
 Optional: 
 QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
-Shapley Klassifizierung für ursprüngliche Labels
+Shapley Klassifizierung für ursprüngliche LabelPa
+
+parameteroptimizer checkn, einzelnes sample hat besseren wert --> overfitting ?
+Gradient Boost mit
+
 
 # Schreiben
 Prüfungsordnung Masterarbeit 
@@ -27,7 +31,3 @@ Prüfungsordnung Masterarbeit
 
 # Fragen: 
 Gradients fehlen
-
-
-
---> Shapley values der Test-Samples sammeln und unterschied anschauen

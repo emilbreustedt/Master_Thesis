@@ -141,7 +141,7 @@ def perform_shap_analysis(
     # Compute SHAP values
     if verbose:
         print("\nComputing SHAP values...")
-    shap_values_train, shap_values_test, expected_value, link = get_shaps(
+    shap_values_train, shap_values_test, expected_value = get_shaps(
         current_model,
         scaled_train_data,
         scaled_test_data
@@ -377,7 +377,7 @@ def perform_shap_analysis(
 
     # Generate individual SHAP plots for each CM quadrant
     _generate_shap_detail_plots(
-        expected_value, link, scaled_test_data, feature_names,
+        expected_value, scaled_test_data, feature_names,
         tp_shap_values, tp_values, tp_cluster,
         tn_shap_values, tn_values,
         fp_shap_values, fp_values,
@@ -398,6 +398,7 @@ def perform_shap_analysis(
             'train_auc': current_model['train_auc'],
             'train_accuracy': current_model['train_accuracy']
         },
+        'feature_names': current_model.get('feature_names', []),
         'shap_values_train': shap_values_train,
         'shap_values_test': shap_values_test,
         'best_gmm': best_gmm,
@@ -438,7 +439,7 @@ def _generate_comparison_plots(tp_values, fp_values, tp_shap_values, fp_shap_val
     )
 
 
-def _generate_shap_detail_plots(expected_value, link, scaled_test_data, feature_names,
+def _generate_shap_detail_plots(expected_value, scaled_test_data, feature_names,
                                 tp_shap_values, tp_values, tp_cluster,
                                 tn_shap_values, tn_values,
                                 fp_shap_values, fp_values,
@@ -464,7 +465,7 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, feature_
         expected_value, tp_shap_values, feature_names,
         "True Positive",
         os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png"),
-        link=link, highlight=highlight_tp
+        highlight=highlight_tp
     )
 
     # True Negative plots
@@ -477,8 +478,7 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, feature_
     plot_shap_decision(
         expected_value, tn_shap_values, feature_names,
         "True Negative",
-        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.png"),
-        link=link, xlim=(0, 1)
+        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.png")
     )
 
     # False Positive plots
@@ -491,8 +491,7 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, feature_
     plot_shap_decision(
         expected_value, fp_shap_values, feature_names,
         "False Positive",
-        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.png"),
-        link=link, xlim=(0, 1)
+        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.png")
     )
 
     # False Negative plots
@@ -515,7 +514,7 @@ def _generate_shap_detail_plots(expected_value, link, scaled_test_data, feature_
         expected_value, fn_shap_values, feature_names,
         "False Negative",
         os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png"),
-        link=link, xlim=(0, 1), highlight=highlight_fn
+        highlight=highlight_fn
     )
 
 

@@ -157,7 +157,7 @@ def plot_shap_violin(shap_values, features, feature_names, title, save_path, max
 
 
 def plot_shap_decision(expected_value, shap_values, feature_names, title, save_path,
-                       link='identity', xlim=None, highlight=None):
+                       xlim=(-0.02, 1.02), highlight=None):
     """
     Create SHAP decision plot.
 
@@ -166,15 +166,13 @@ def plot_shap_decision(expected_value, shap_values, feature_names, title, save_p
     expected_value : float
         Expected value from SHAP explainer
     shap_values : array-like
-        SHAP values
+        SHAP values (already on probability scale)
     feature_names : list
         Names of features
     title : str
         Plot title
     save_path : str
         Full path to save the figure
-    link : str
-        Link function ('identity' or 'logit')
     xlim : tuple, optional
         X-axis limits
     highlight : list, optional
@@ -185,7 +183,6 @@ def plot_shap_decision(expected_value, shap_values, feature_names, title, save_p
         shap_values,
         feature_names,
         xlim=xlim,
-        link=link,
         highlight=highlight,
         show=False
     )
@@ -657,6 +654,9 @@ def plot_model_performance_lines(metrics_df, save_path,
     # Sort splits numerically for better visualization
     sorted_splits = sorted(metrics_df['split'].unique(), key=lambda x: int(x))
 
+    # Create mapping from split name to sequential index for even spacing
+    split_to_index = {split: i for i, split in enumerate(sorted_splits)}
+
     # Plot 1: Test AUC across all splits
     ax1 = axes[0]
     for model_name in unique_models:
@@ -664,7 +664,11 @@ def plot_model_performance_lines(metrics_df, save_path,
         model_data['split_int'] = model_data['split'].astype(int)
         model_data = model_data.sort_values('split_int')
 
-        ax1.plot(model_data['split'], model_data['test_auc'],
+        # Map splits to sequential indices for even spacing
+        model_data['split_index'] = model_data['split'].map(split_to_index)
+
+        # Plot using sequential indices for even spacing
+        ax1.plot(model_data['split_index'], model_data['test_auc'],
                  marker='o', label=model_name, alpha=0.7,
                  linewidth=1.5, markersize=4, color=model_colors[model_name])
 
@@ -676,9 +680,10 @@ def plot_model_performance_lines(metrics_df, save_path,
     ax1.axhline(y=reference_auc, color='red', linestyle='--', linewidth=2,
                 alpha=0.5, label='Original AUC')
 
-    # Adjust x-axis labels
-    ax1.set_xticks(range(0, len(sorted_splits), max(1, len(sorted_splits)//20)))
-    ax1.set_xticklabels([sorted_splits[i] for i in range(0, len(sorted_splits), max(1, len(sorted_splits)//20))],
+    # Adjust x-axis labels - use sequential indices with split names as labels
+    tick_step = max(1, len(sorted_splits)//20)
+    ax1.set_xticks(range(0, len(sorted_splits), tick_step))
+    ax1.set_xticklabels([sorted_splits[i] for i in range(0, len(sorted_splits), tick_step)],
                          rotation=45, ha='right')
 
     # Plot 2: Test Accuracy across all splits
@@ -688,7 +693,11 @@ def plot_model_performance_lines(metrics_df, save_path,
         model_data['split_int'] = model_data['split'].astype(int)
         model_data = model_data.sort_values('split_int')
 
-        ax2.plot(model_data['split'], model_data['test_accuracy'],
+        # Map splits to sequential indices for even spacing
+        model_data['split_index'] = model_data['split'].map(split_to_index)
+
+        # Plot using sequential indices for even spacing
+        ax2.plot(model_data['split_index'], model_data['test_accuracy'],
                  marker='o', label=model_name, alpha=0.7,
                  linewidth=1.5, markersize=4, color=model_colors[model_name])
 
@@ -700,9 +709,9 @@ def plot_model_performance_lines(metrics_df, save_path,
     ax2.axhline(y=reference_acc, color='pink', linestyle='--', linewidth=2,
                 alpha=0.5, label='Original Accuracy')
 
-    # Adjust x-axis labels
-    ax2.set_xticks(range(0, len(sorted_splits), max(1, len(sorted_splits)//20)))
-    ax2.set_xticklabels([sorted_splits[i] for i in range(0, len(sorted_splits), max(1, len(sorted_splits)//20))],
+    # Adjust x-axis labels - use sequential indices with split names as labels
+    ax2.set_xticks(range(0, len(sorted_splits), tick_step))
+    ax2.set_xticklabels([sorted_splits[i] for i in range(0, len(sorted_splits), tick_step)],
                          rotation=45, ha='right')
 
     plt.tight_layout()
@@ -756,3 +765,204 @@ def plot_model_performance_boxplots(metrics_df, save_path,
     plt.tight_layout()
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
+
+
+def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top_features=10):
+    """
+    Plot heatmaps comparing SHAP values across different splits and models.
+    Shows mean absolute SHAP values and their standard deviation for top features.
+
+    Parameters:
+    -----------
+    all_shap_results : list of dict
+        List of SHAP result dictionaries, each containing:
+        - 'shap_values_test': SHAP values for test set
+        - 'split': split name
+        - 'model': model name
+    feature_names : list or pd.Index
+        Names of all features
+    save_path : str
+        Full path to save the figure
+    n_top_features : int
+        Number of top features to display (default: 10)
+    """
+    if len(all_shap_results) == 0:
+        print("Warning: No SHAP results provided for comparison plot")
+        return
+
+    # Collect SHAP values across all splits
+    all_mean_shap = []
+    splits = []
+    models = []
+
+    for result in all_shap_results:
+        # Calculate mean absolute SHAP values for this split
+        mean_abs_shap = np.abs(result['shap_values_test']).mean(axis=0)
+        all_mean_shap.append(mean_abs_shap)
+        splits.append(result['split'])
+        models.append(result['model'])
+
+    # Convert to numpy array (splits x features)
+    all_mean_shap = np.array(all_mean_shap)
+
+    # Calculate overall mean and std across all splits for each feature
+    overall_mean = all_mean_shap.mean(axis=0)
+    overall_std = all_mean_shap.std(axis=0)
+
+    # Get top N features by mean importance
+    top_feature_indices = np.argsort(overall_mean)[-n_top_features:][::-1]
+    top_feature_names = [feature_names[i] for i in top_feature_indices]
+
+    # Create figure with 3 subplots
+    fig, axes = plt.subplots(3, 1, figsize=(16, 18))
+
+    # Plot 1: Heatmap of mean absolute SHAP values (splits x top features)
+    ax1 = axes[0]
+    shap_matrix = all_mean_shap[:, top_feature_indices]
+
+    im1 = ax1.imshow(shap_matrix.T, aspect='auto', cmap='YlOrRd', interpolation='nearest')
+    ax1.set_yticks(range(n_top_features))
+    ax1.set_yticklabels(top_feature_names, fontsize=10)
+    ax1.set_xlabel('Split Index', fontsize=12)
+    ax1.set_ylabel('Feature', fontsize=12)
+    ax1.set_title(f'Mean Absolute SHAP Values Across Splits\n(Top {n_top_features} Features)',
+                  fontsize=14, fontweight='bold')
+
+    # Add colorbar
+    cbar1 = plt.colorbar(im1, ax=ax1)
+    cbar1.set_label('Mean |SHAP Value|', fontsize=11)
+
+    # Annotate with split names on x-axis (show every nth split to avoid crowding)
+    n_splits = len(splits)
+    tick_step = max(1, n_splits // 20)
+    ax1.set_xticks(range(0, n_splits, tick_step))
+    ax1.set_xticklabels([splits[i] for i in range(0, n_splits, tick_step)],
+                         rotation=45, ha='right', fontsize=9)
+
+    # Plot 2: Heatmap of coefficient of variation (CV = std/mean) for top features
+    ax2 = axes[1]
+
+    # Calculate coefficient of variation for each feature
+    cv_matrix = np.zeros((n_top_features,))
+    for i, feat_idx in enumerate(top_feature_indices):
+        mean_val = all_mean_shap[:, feat_idx].mean()
+        std_val = all_mean_shap[:, feat_idx].std()
+        cv_matrix[i] = (std_val / mean_val) if mean_val > 0 else 0
+
+    # Create a bar plot for CV
+    y_pos = np.arange(n_top_features)
+    bars = ax2.barh(y_pos, cv_matrix, color='steelblue', alpha=0.7)
+    ax2.set_yticks(y_pos)
+    ax2.set_yticklabels(top_feature_names, fontsize=10)
+    ax2.set_xlabel('Coefficient of Variation (Std/Mean)', fontsize=12)
+    ax2.set_title(f'SHAP Value Variability Across Splits\n(Higher = More Variable)',
+                  fontsize=14, fontweight='bold')
+    ax2.grid(axis='x', alpha=0.3)
+    ax2.invert_yaxis()
+
+    # Plot 3: Mean ± Std for top features
+    ax3 = axes[2]
+
+    top_means = overall_mean[top_feature_indices]
+    top_stds = overall_std[top_feature_indices]
+
+    y_pos = np.arange(n_top_features)
+    ax3.barh(y_pos, top_means, xerr=top_stds, color='darkorange', alpha=0.7,
+             ecolor='black', capsize=5)
+    ax3.set_yticks(y_pos)
+    ax3.set_yticklabels(top_feature_names, fontsize=10)
+    ax3.set_xlabel('Mean Absolute SHAP Value', fontsize=12)
+    ax3.set_title(f'Mean ± Std of SHAP Values Across All Splits\n(Top {n_top_features} Features)',
+                  fontsize=14, fontweight='bold')
+    ax3.grid(axis='x', alpha=0.3)
+    ax3.invert_yaxis()
+
+    # Add summary statistics text
+    fig.text(0.5, 0.02,
+             f'Total Splits: {len(all_shap_results)} | '
+             f'Models: {", ".join(sorted(set(models)))} | '
+             f'Total Features: {len(feature_names)}',
+             ha='center', fontsize=10, style='italic')
+
+    plt.tight_layout(rect=[0, 0.03, 1, 1])
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+    print(f"✓ SHAP comparison plot saved to {save_path}")
+
+
+def plot_shap_feature_consistency(all_shap_results, feature_names, save_path, n_top_features=10):
+    """
+    Plot showing how consistently features appear in the top N across different splits.
+
+    Parameters:
+    -----------
+    all_shap_results : list of dict
+        List of SHAP result dictionaries
+    feature_names : list or pd.Index
+        Names of all features
+    save_path : str
+        Full path to save the figure
+    n_top_features : int
+        Number of top features to track (default: 10)
+    """
+    if len(all_shap_results) == 0:
+        print("Warning: No SHAP results provided for consistency plot")
+        return
+
+    # Track how often each feature appears in top N
+    feature_counts = {fname: 0 for fname in feature_names}
+
+    for result in all_shap_results:
+        # Get mean absolute SHAP values for this split
+        mean_abs_shap = np.abs(result['shap_values_test']).mean(axis=0)
+
+        # Get top N features for this split
+        top_indices = np.argsort(mean_abs_shap)[-n_top_features:]
+        top_names = [feature_names[i] for i in top_indices]
+
+        # Count occurrences
+        for fname in top_names:
+            feature_counts[fname] += 1
+
+    # Sort by frequency and get top features
+    sorted_features = sorted(feature_counts.items(), key=lambda x: x[1], reverse=True)
+    top_consistent_features = sorted_features[:n_top_features * 2]  # Show more to see variation
+
+    # Create bar plot
+    fig, ax = plt.subplots(figsize=(14, 8))
+
+    features = [f[0] for f in top_consistent_features]
+    counts = [f[1] for f in top_consistent_features]
+    percentages = [c / len(all_shap_results) * 100 for c in counts]
+
+    # Color bars by consistency
+    colors = plt.cm.RdYlGn(np.array(percentages) / 100)
+
+    y_pos = np.arange(len(features))
+    bars = ax.barh(y_pos, percentages, color=colors, alpha=0.8)
+
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(features, fontsize=10)
+    ax.set_xlabel('Percentage of Splits where Feature is in Top 10 (%)', fontsize=12)
+    ax.set_title(f'Feature Consistency Across Splits\n'
+                 f'(How often does each feature appear in top {n_top_features}?)',
+                 fontsize=14, fontweight='bold')
+    ax.grid(axis='x', alpha=0.3)
+    ax.invert_yaxis()
+
+    # Add percentage labels on bars
+    for i, (bar, pct) in enumerate(zip(bars, percentages)):
+        width = bar.get_width()
+        ax.text(width + 1, bar.get_y() + bar.get_height()/2,
+                f'{pct:.1f}%', ha='left', va='center', fontsize=9)
+
+    # Add reference line at 100%
+    ax.axvline(x=100, color='red', linestyle='--', linewidth=2, alpha=0.5, label='100% (Always in top 10)')
+
+    plt.legend(loc='lower right')
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+    print(f"✓ SHAP consistency plot saved to {save_path}")
