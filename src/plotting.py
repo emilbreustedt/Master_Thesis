@@ -966,3 +966,263 @@ def plot_shap_feature_consistency(all_shap_results, feature_names, save_path, n_
     plt.close()
 
     print(f"✓ SHAP consistency plot saved to {save_path}")
+
+
+def plot_pca_analysis_comparison(pca_results, save_path):
+    """
+    Plot PCA analysis comparison across all splits.
+    Shows explained variance, top features comparison, and consistency of feature rankings.
+
+    Parameters:
+    -----------
+    pca_results : list of dict
+        List of PCA result dictionaries from each split, each containing:
+        - 'comparison_df': DataFrame with feature rankings and importance
+        - 'explained_variance': Explained variance ratio for components
+        - 'split': Split name
+        - 'model': Model name
+    save_path : str
+        Full path to save the figure
+    """
+    if len(pca_results) == 0:
+        print("Warning: No PCA results provided for comparison plot")
+        return
+
+    # Create figure with multiple subplots
+    fig, axes = plt.subplots(2, 2, figsize=(18, 12))
+
+    # Plot 1: Explained variance across components for all splits
+    ax1 = axes[0, 0]
+    for i, result in enumerate(pca_results):
+        explained_var = result['explained_variance']
+        cumsum_var = np.cumsum(explained_var)
+        ax1.plot(range(1, len(cumsum_var) + 1), cumsum_var,
+                marker='o', label=f"Split {result['split']}", alpha=0.7, linewidth=2)
+
+    ax1.set_xlabel('Number of Components', fontsize=12)
+    ax1.set_ylabel('Cumulative Explained Variance', fontsize=12)
+    ax1.set_title('PCA Cumulative Explained Variance Across Splits', fontsize=14, fontweight='bold')
+    ax1.legend(loc='lower right', fontsize=9)
+    ax1.grid(True, alpha=0.3)
+    ax1.set_ylim(0, 1)
+
+    # Plot 2: Feature ranking consistency - how often features appear in top 10 by PC1
+    ax2 = axes[0, 1]
+    feature_pc1_counts = {}
+
+    for result in pca_results:
+        comparison_df = result['comparison_df']
+        top_pc1_features = comparison_df.nlargest(10, 'PC1_Loading')
+        for feature in top_pc1_features['Feature']:
+            feature_pc1_counts[feature] = feature_pc1_counts.get(feature, 0) + 1
+
+    # Sort and get top features
+    sorted_features = sorted(feature_pc1_counts.items(), key=lambda x: x[1], reverse=True)[:15]
+    features_names = [f[0] for f in sorted_features]
+    counts = [f[1] for f in sorted_features]
+    percentages = [c / len(pca_results) * 100 for c in counts]
+
+    colors = plt.cm.RdYlGn(np.array(percentages) / 100)
+    y_pos = np.arange(len(features_names))
+    ax2.barh(y_pos, percentages, color=colors, alpha=0.8)
+    ax2.set_yticks(y_pos)
+    ax2.set_yticklabels(features_names, fontsize=10)
+    ax2.set_xlabel('Percentage of Splits (%)', fontsize=12)
+    ax2.set_title('Feature Consistency: Top 10 by PC1 Loading Across Splits',
+                  fontsize=14, fontweight='bold')
+    ax2.grid(axis='x', alpha=0.3)
+    ax2.invert_yaxis()
+
+    # Plot 3: Shapley vs PC1 ranking differences across splits
+    ax3 = axes[1, 0]
+    rank_diffs = []
+    split_labels = []
+
+    for result in pca_results:
+        comparison_df = result['comparison_df']
+        rank_diff = comparison_df['Rank_Difference'].abs().mean()
+        rank_diffs.append(rank_diff)
+        split_labels.append(str(result['split']))
+
+    x_pos = np.arange(len(rank_diffs))
+    bars = ax3.bar(x_pos, rank_diffs, color='steelblue', alpha=0.7, edgecolor='black')
+    ax3.set_xlabel('Split', fontsize=12)
+    ax3.set_ylabel('Mean Absolute Rank Difference', fontsize=12)
+    ax3.set_title('Feature Ranking Difference: Shapley vs PC1\n(Lower = More Agreement)',
+                  fontsize=14, fontweight='bold')
+    ax3.set_xticks(x_pos)
+    ax3.set_xticklabels(split_labels, rotation=45, ha='right')
+    ax3.grid(True, alpha=0.3, axis='y')
+
+    # Add value labels on bars
+    for bar in bars:
+        height = bar.get_height()
+        ax3.text(bar.get_x() + bar.get_width()/2., height,
+                f'{height:.2f}', ha='center', va='bottom', fontsize=9)
+
+    # Plot 4: Top features comparison - Shapley vs PC1 importance
+    ax4 = axes[1, 1]
+
+    # Aggregate feature importance across all splits
+    all_shapley_importance = {}
+    all_pc1_importance = {}
+
+    for result in pca_results:
+        comparison_df = result['comparison_df']
+        for _, row in comparison_df.iterrows():
+            feature = row['Feature']
+            all_shapley_importance[feature] = all_shapley_importance.get(feature, 0) + row['Shapley']
+            all_pc1_importance[feature] = all_pc1_importance.get(feature, 0) + row['PC1_Loading']
+
+    # Normalize by number of splits
+    all_shapley_importance = {k: v / len(pca_results) for k, v in all_shapley_importance.items()}
+    all_pc1_importance = {k: v / len(pca_results) for k, v in all_pc1_importance.items()}
+
+    # Get top 10 features by average Shapley importance
+    top_features = sorted(all_shapley_importance.items(), key=lambda x: x[1], reverse=True)[:10]
+    top_feature_names = [f[0] for f in top_features]
+
+    shapley_vals = [all_shapley_importance[f] for f in top_feature_names]
+    pc1_vals = [all_pc1_importance[f] for f in top_feature_names]
+
+    x_pos = np.arange(len(top_feature_names))
+    width = 0.35
+
+    ax4.bar(x_pos - width/2, shapley_vals, width, label='Avg Shapley Importance', alpha=0.8, color='#3498db')
+    ax4.bar(x_pos + width/2, pc1_vals, width, label='Avg PC1 Loading', alpha=0.8, color='#e74c3c')
+
+    ax4.set_xlabel('Features', fontsize=12)
+    ax4.set_ylabel('Importance', fontsize=12)
+    ax4.set_title('Top 10 Features: Shapley vs PC1 Importance (Averaged Across Splits)',
+                  fontsize=14, fontweight='bold')
+    ax4.set_xticks(x_pos)
+    ax4.set_xticklabels(top_feature_names, rotation=45, ha='right', fontsize=9)
+    ax4.legend()
+    ax4.grid(True, alpha=0.3, axis='y')
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+    print(f"✓ PCA comparison plot saved to {save_path}")
+
+
+def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path):
+    """
+    Plot clustering performance scores with overlaid model performance for comparison.
+    Shows how different models perform alongside clustering quality metrics.
+
+    Parameters:
+    -----------
+    clustering_df : pd.DataFrame
+        DataFrame containing clustering scores with columns:
+        'split', 'model', 'score_positive', 'score_negative', 'score_combined'
+    metrics_df : pd.DataFrame
+        DataFrame containing model metrics with columns:
+        'split', 'model_name', 'test_auc', 'test_accuracy'
+    save_path : str
+        Full path to save the figure
+    """
+    # Handle missing values in clustering_df
+    clustering_df_clean = clustering_df.dropna(subset=['score_combined'])
+
+    if len(clustering_df_clean) == 0:
+        print("Warning: No valid clustering data available")
+        return
+
+    # Create figure with multiple subplots
+    fig, axes = plt.subplots(2, 2, figsize=(18, 12))
+
+    # Plot 1: Clustering scores by model
+    ax1 = axes[0, 0]
+    models_in_clustering = clustering_df_clean['model'].unique()
+    model_clustering_data = clustering_df_clean.groupby('model')[['score_positive', 'score_negative', 'score_combined']].mean()
+
+    x_pos = np.arange(len(model_clustering_data))
+    width = 0.25
+
+    ax1.bar(x_pos - width, model_clustering_data['score_positive'], width, label='Positive Samples', alpha=0.8, color='#2ecc71')
+    ax1.bar(x_pos, model_clustering_data['score_negative'], width, label='Negative Samples', alpha=0.8, color='#e74c3c')
+    ax1.bar(x_pos + width, model_clustering_data['score_combined'], width, label='Combined', alpha=0.8, color='#3498db')
+
+    ax1.set_ylabel('Clustering Score', fontsize=12)
+    ax1.set_title('Average Clustering Scores by Model', fontsize=14, fontweight='bold')
+    ax1.set_xticks(x_pos)
+    ax1.set_xticklabels(model_clustering_data.index, rotation=45, ha='right')
+    ax1.legend()
+    ax1.grid(True, alpha=0.3, axis='y')
+    ax1.set_ylim(0, 1)
+
+    # Plot 2: Clustering vs Test AUC for each model
+    ax2 = axes[0, 1]
+    model_comparison = []
+
+    for model_name in models_in_clustering:
+        clustering_score = clustering_df_clean[clustering_df_clean['model'] == model_name]['score_combined'].mean()
+        # Get matching model from metrics_df (handle naming differences)
+        metric_matches = metrics_df[metrics_df['model_name'] == model_name]
+        if len(metric_matches) > 0:
+            test_auc = metric_matches['test_auc'].mean()
+            model_comparison.append({'model': model_name, 'clustering': clustering_score, 'test_auc': test_auc})
+
+    if len(model_comparison) > 0:
+        comparison_df = pd.DataFrame(model_comparison)
+        scatter = ax2.scatter(comparison_df['clustering'], comparison_df['test_auc'],
+                             s=200, alpha=0.6, c=range(len(comparison_df)), cmap='viridis')
+
+        for idx, row in comparison_df.iterrows():
+            ax2.annotate(row['model'], (row['clustering'], row['test_auc']),
+                        xytext=(5, 5), textcoords='offset points', fontsize=9)
+
+        ax2.set_xlabel('Clustering Score', fontsize=12)
+        ax2.set_ylabel('Test AUC', fontsize=12)
+        ax2.set_title('Clustering Score vs Model Test AUC', fontsize=14, fontweight='bold')
+        ax2.grid(True, alpha=0.3)
+        ax2.set_xlim(0.74, 0.82)
+
+    # Plot 3: Clustering score distribution across splits
+    ax3 = axes[1, 0]
+    clustering_df_clean.boxplot(column='score_combined', by='model', ax=ax3, rot=45)
+    ax3.set_title('Distribution of Clustering Scores Across Splits by Model', fontsize=14, fontweight='bold')
+    ax3.set_xlabel('Model', fontsize=12)
+    ax3.set_ylabel('Clustering Score', fontsize=12)
+    plt.suptitle('')  # Remove automatic title
+
+    # Plot 4: Model Test AUC distribution and clustering scores side by side
+    ax4 = axes[1, 1]
+
+    # Prepare data for comparison
+    comparison_data = []
+    for model_name in models_in_clustering:
+        clustering_score = clustering_df_clean[clustering_df_clean['model'] == model_name]['score_combined'].mean()
+        metric_matches = metrics_df[metrics_df['model_name'] == model_name]
+        if len(metric_matches) > 0:
+            test_auc = metric_matches['test_auc'].mean()
+            comparison_data.append({'model': model_name, 'Clustering': clustering_score, 'Test AUC': test_auc})
+
+    if len(comparison_data) > 0:
+        comp_df = pd.DataFrame(comparison_data).set_index('model')
+
+        x_pos = np.arange(len(comp_df))
+        width = 0.35
+
+        # Normalize both metrics to 0-1 range for visual comparison
+        clustering_norm = (comp_df['Clustering'] - comp_df['Clustering'].min()) / (comp_df['Clustering'].max() - comp_df['Clustering'].min())
+        auc_norm = (comp_df['Test AUC'] - comp_df['Test AUC'].min()) / (comp_df['Test AUC'].max() - comp_df['Test AUC'].min())
+
+        ax4.bar(x_pos - width/2, clustering_norm, width, label='Clustering Score (normalized)', alpha=0.8, color='#9b59b6')
+        ax4.bar(x_pos + width/2, auc_norm, width, label='Test AUC (normalized)', alpha=0.8, color='#f39c12')
+
+        ax4.set_ylabel('Normalized Score', fontsize=12)
+        ax4.set_title('Model Performance: Clustering vs Test AUC\n(Normalized for Comparison)', fontsize=14, fontweight='bold')
+        ax4.set_xticks(x_pos)
+        ax4.set_xticklabels(comp_df.index, rotation=45, ha='right')
+        ax4.legend()
+        ax4.grid(True, alpha=0.3, axis='y')
+        ax4.set_ylim(0, 1)
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+    print(f"✓ Clustering performance plot saved to {save_path}")

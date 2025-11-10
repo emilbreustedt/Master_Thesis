@@ -199,7 +199,6 @@ def run_pipeline(
         # 4. Perform PCA analysis with scaled data and SHAP values
         pca_result = perform_pca_analysis(
             scaled_train_data=scaled_train_data,
-            scaled_test_data=scaled_test_data,
             shap_values_test=shap_result['shap_values_test'],
             feature_names=best_model['feature_names'],
             plots_dir=plots_dir,
