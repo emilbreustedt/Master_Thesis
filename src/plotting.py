@@ -1226,3 +1226,225 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path)
     plt.close()
 
     print(f"✓ Clustering performance plot saved to {save_path}")
+
+
+# ============================================================================
+# Global LIME Explanation Plotting Functions
+# ============================================================================
+
+def plot_logistic_regression_coefficients(coefficients, feature_names, save_path, top_n=10):
+    """
+    Plot top N coefficients from logistic regression model.
+
+    Parameters:
+    -----------
+    coefficients : array-like
+        Model coefficients
+    feature_names : list or pd.Index
+        Names of features
+    save_path : str
+        Full path to save the figure
+    top_n : int
+        Number of top coefficients to display
+    """
+    plt.figure(figsize=(10, 6))
+
+    color_list = sns.color_palette("dark", len(feature_names))
+    idx = np.argsort(np.abs(coefficients))[::-1]
+
+    lreg_ax = plt.barh(
+        feature_names[idx[:top_n]][::-1],
+        coefficients[idx[:top_n]][::-1]
+    )
+
+    for i, bar in enumerate(lreg_ax):
+        bar.set_color(color_list[idx[:top_n][::-1][i]])
+
+    plt.box(False)
+    plt.suptitle(f"Logistic Regression. Top {top_n} Coefficients.",
+                 fontsize=20, fontweight="normal")
+    plt.savefig(save_path, bbox_inches="tight")
+    plt.close()
+
+
+def plot_tree_model_feature_importance(tree_models, feature_names, save_path, top_n=10):
+    """
+    Plot feature importance for tree-based models.
+
+    Parameters:
+    -----------
+    tree_models : list of dict
+        List of dictionaries with 'name' and 'fi' (feature importance) keys
+    feature_names : list or pd.Index
+        Names of features
+    save_path : str
+        Full path to save the figure
+    top_n : int
+        Number of top features to display
+    """
+    color_list = sns.color_palette("dark", len(feature_names))
+
+    fig, axs = plt.subplots(len(tree_models), 1, figsize=(6, 5 * len(tree_models)),
+                            facecolor="w", edgecolor="k")
+    fig.subplots_adjust(hspace=0.3, wspace=0.8)
+
+    if len(tree_models) == 1:
+        axs = [axs]
+    else:
+        axs = axs.ravel()
+
+    for i in range(len(tree_models)):
+        feature_importance = tree_models[i]["fi"]
+        indices = np.argsort(feature_importance)
+        indices = indices[-top_n:]
+
+        bars = axs[i].barh(
+            range(len(indices)),
+            feature_importance[indices],
+            color="b",
+            align="center"
+        )
+        axs[i].set_title(tree_models[i]["name"], fontweight="normal", fontsize=16)
+
+        plt.sca(axs[i])
+        plt.yticks(
+            range(len(indices)),
+            [feature_names[j] for j in indices],
+            fontweight="normal",
+            fontsize=16,
+        )
+
+        for j, ticklabel in enumerate(plt.gca().get_yticklabels()):
+            ticklabel.set_color(color_list[indices[j]])
+
+        for j, bar in enumerate(bars):
+            bar.set_color(color_list[indices[j]])
+        plt.box(False)
+
+    plt.suptitle(
+        f"Feature Importance for Tree Models. Top {top_n} Features.",
+        fontsize=20,
+        fontweight="normal",
+    )
+    plt.savefig(save_path, bbox_inches="tight")
+    plt.close()
+
+
+def plot_lime_explanations(lime_data_explanations, trained_models, feature_names,
+                           save_path, top_n=10):
+    """
+    Plot LIME explanations for all models in a grid layout.
+
+    Parameters:
+    -----------
+    lime_data_explanations : list of dict
+        List of LIME importance dictionaries for each model
+    trained_models : list of dict
+        List of trained model dictionaries with 'name' key
+    feature_names : list or pd.Index
+        Names of features
+    save_path : str
+        Full path to save the figure
+    top_n : int
+        Number of top features displayed per model
+    """
+    color_list = sns.color_palette("dark", len(feature_names))
+
+    # Determine grid size
+    n_models = len(lime_data_explanations)
+    n_cols = 2
+    n_rows = (n_models + 1) // 2
+
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(16, 6 * n_rows))
+    axes = axes.flatten()
+
+    for i, exp_data in enumerate(lime_data_explanations):
+        ax = axes[i]
+        features = list(exp_data.keys())[::-1]
+        explanations = list(exp_data.values())[::-1]
+
+        bars = ax.barh(features, explanations)
+        ax.set_title(trained_models[i]["name"], fontsize=16)
+        ax.spines['top'].set_visible(False)
+        ax.spines['right'].set_visible(False)
+        ax.spines['bottom'].set_visible(False)
+        ax.spines['left'].set_visible(False)
+
+        # Color bars based on feature
+        for bar, feature in zip(bars, features):
+            bar.set_color(color_list[list(feature_names).index(feature)])
+
+    # Hide unused subplots
+    for i in range(n_models, len(axes)):
+        axes[i].axis('off')
+
+    plt.suptitle(
+        f"LIME Explanation for single test data instance. Top {top_n} Features",
+        fontsize=20,
+        fontweight="normal",
+    )
+    fig.tight_layout(rect=[0, 0.03, 1, 0.95])
+    plt.savefig(save_path, bbox_inches="tight")
+    plt.close()
+
+
+def plot_lime_runtime(lime_explanation_time, save_path):
+    """
+    Plot runtime comparison for LIME explanations across models.
+
+    Parameters:
+    -----------
+    lime_explanation_time : list of dict
+        List of dictionaries with 'time' and 'model' keys
+    save_path : str
+        Full path to save the figure
+    """
+    lx_df = pd.DataFrame(lime_explanation_time).sort_values("time")
+
+    fig, ax = plt.subplots(figsize=(22, 6))
+    lx_df.plot(
+        kind="line",
+        x="model",
+        y="time",
+        ax=ax,
+        title="Runtime (seconds) for single test data instance LIME explanation",
+        legend=False
+    )
+    ax.set_ylabel("Run time (seconds)")
+    ax.title.set_size(20)
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    plt.savefig(save_path, bbox_inches="tight")
+    plt.close()
+
+
+def plot_lime_quality_check(lime_metrics, save_path):
+    """
+    Plot LIME quality check comparing actual vs local predictions.
+
+    Parameters:
+    -----------
+    lime_metrics : list of dict
+        List of dictionaries with 'lime_class1', 'actual_class1', and 'model' keys
+    save_path : str
+        Full path to save the figure
+    """
+    lime_metrics_df = pd.DataFrame(lime_metrics)
+
+    fig, ax = plt.subplots(figsize=(22, 6))
+    lime_metrics_df[["lime_class1", "actual_class1", "model"]].plot(
+        kind="line",
+        x="model",
+        y=["lime_class1", "actual_class1"],
+        ax=ax,
+        title="LIME Actual Prediction vs Local Prediction",
+    )
+    ax.set_ylabel("Prediction Probability")
+    ax.title.set_size(20)
+    ax.legend(["LIME Local Prediction", "Actual Prediction"])
+    ax.spines['top'].set_visible(False)
+    ax.spines['right'].set_visible(False)
+
+    plt.savefig(save_path, bbox_inches="tight")
+    plt.close()

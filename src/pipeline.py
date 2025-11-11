@@ -3,6 +3,7 @@ Main Analysis Pipeline
 
 This module contains the main pipeline for processing all train/test splits:
 - Trains models on each split
+- Performs Global LIME analysis
 - Performs SHAP analysis
 - Performs clustering analysis
 - Performs PCA analysis
@@ -18,6 +19,7 @@ import pickle
 import pandas as pd
 from tqdm.auto import tqdm
 from utils import read_subject_ids, load_data, train_model
+from global_lime import perform_global_lime_analysis
 from shap_analysis import perform_shap_analysis
 from clustering import perform_clustering
 from pca import perform_pca_analysis
@@ -59,6 +61,7 @@ def run_pipeline(
     --------
     dict : Dictionary containing all results:
         - 'model_metrics': List of model performance metrics
+        - 'lime_results': List of global LIME analysis results
         - 'clustering_scores': List of clustering scores
         - 'shap_results': List of SHAP analysis results
         - 'pca_results': List of PCA analysis results
@@ -78,6 +81,7 @@ def run_pipeline(
 
     # Initialize result storage
     all_model_metrics = []
+    all_lime_results = []
     all_clustering_scores = []
     all_shap_results = []
     all_pca_results = []
@@ -133,20 +137,41 @@ def run_pipeline(
 
         # Get best model for SHAP and clustering analysis
         best_model = max(trained_models, key=lambda x: x['test_auc'])
-
+        
         if verbose:
             tqdm.write(f"  Training complete. Best model: {best_model['name']} "
                        f"(AUC={best_model['test_auc']:.4f}, Acc={best_model['test_accuracy']:.4f})")
-
+        
         # Store feature column names in best_model for downstream use
         best_model['feature_names'] = train_features.columns.tolist()
 
-        # Scale data once for both SHAP and clustering
+        # Scale data once for all analyses
         scaler = best_model["model"]["scaler"]
         scaled_train_data = scaler.transform(train_features)
         scaled_test_data = scaler.transform(test_features)
 
-        # 2. Perform SHAP analysis with scaled data
+        # 2. Perform Global LIME analysis
+        lime_result = perform_global_lime_analysis(
+            trained_models=trained_models,
+            train_features=train_features,
+            train_labels=train_labels,
+            test_features=test_features,
+            test_labels=test_labels,
+            plots_dir=plots_dir,
+            split_name=split_name,
+            test_data_index=0,
+            top_n=10,
+            verbose=False
+        )
+
+        if verbose:
+            tqdm.write(f"  ✓ Global LIME analysis complete for {len(trained_models)} models")
+
+        # Store LIME result with split info
+        lime_result['split'] = split_name
+        all_lime_results.append(lime_result)
+
+        # 3. Perform SHAP analysis with scaled data
         shap_result = perform_shap_analysis(
             best_model=best_model,
             train_labels=train_labels,
@@ -166,7 +191,7 @@ def run_pipeline(
         shap_result['model'] = best_model['name']
         all_shap_results.append(shap_result)
 
-        # 3. Perform clustering analysis with SHAP values and scaled data
+        # 4. Perform clustering analysis with SHAP values and scaled data
         clustering_result = perform_clustering(
             shap_values_train=shap_result['shap_values_train'],
             shap_values_test=shap_result['shap_values_test'],
@@ -196,7 +221,7 @@ def run_pipeline(
             'score_combined': (clustering_result['best_score_positive'] + clustering_result['best_score_negative']) / 2
         })
 
-        # 4. Perform PCA analysis with scaled data and SHAP values
+        # 5. Perform PCA analysis with scaled data and SHAP values
         pca_result = perform_pca_analysis(
             scaled_train_data=scaled_train_data,
             shap_values_test=shap_result['shap_values_test'],
@@ -224,6 +249,7 @@ def run_pipeline(
     # Save all results to files
     save_results(
         all_model_metrics=all_model_metrics,
+        all_lime_results=all_lime_results,
         all_clustering_scores=all_clustering_scores,
         all_shap_results=all_shap_results,
         all_pca_results=all_pca_results,
@@ -233,6 +259,7 @@ def run_pipeline(
 
     return {
         'model_metrics': all_model_metrics,
+        'lime_results': all_lime_results,
         'clustering_scores': all_clustering_scores,
         'shap_results': all_shap_results,
         'pca_results': all_pca_results
@@ -241,6 +268,7 @@ def run_pipeline(
 
 def save_results(
     all_model_metrics,
+    all_lime_results,
     all_clustering_scores,
     all_shap_results,
     all_pca_results,
@@ -254,6 +282,8 @@ def save_results(
     -----------
     all_model_metrics : list
         List of model performance metrics
+    all_lime_results : list
+        List of global LIME analysis results
     all_clustering_scores : list
         List of clustering scores
     all_shap_results : list
@@ -281,7 +311,15 @@ def save_results(
         print(f"✓ Saved model metrics to {metrics_path}")
         print(f"  Shape: {metrics_df.shape}")
 
-    # 2. Save clustering scores as CSV
+    # 2. Save Global LIME results as pickle (contains dictionaries and complex data structures)
+    lime_path = os.path.join(results_dir, 'all_global_lime.pkl')
+    with open(lime_path, 'wb') as f:
+        pickle.dump(all_lime_results, f)
+    if verbose:
+        print(f"✓ Saved Global LIME results to {lime_path}")
+        print(f"  Number of splits: {len(all_lime_results)}")
+
+    # 3. Save clustering scores as CSV
     clustering_df = pd.DataFrame(all_clustering_scores)
     clustering_path = os.path.join(results_dir, 'all_clustering_scores.csv')
     clustering_df.to_csv(clustering_path, index=False)
@@ -289,7 +327,7 @@ def save_results(
         print(f"✓ Saved clustering scores to {clustering_path}")
         print(f"  Shape: {clustering_df.shape}")
 
-    # 3. Save SHAP results as pickle (contains arrays and complex data structures)
+    # 4. Save SHAP results as pickle (contains arrays and complex data structures)
     shap_path = os.path.join(results_dir, 'all_shap_results.pkl')
     with open(shap_path, 'wb') as f:
         pickle.dump(all_shap_results, f)
@@ -297,7 +335,7 @@ def save_results(
         print(f"✓ Saved SHAP results to {shap_path}")
         print(f"  Number of splits: {len(all_shap_results)}")
 
-    # 4. Save PCA results as pickle (contains arrays and complex data structures)
+    # 5. Save PCA results as pickle (contains arrays and complex data structures)
     pca_path = os.path.join(results_dir, 'all_pca_results.pkl')
     with open(pca_path, 'wb') as f:
         pickle.dump(all_pca_results, f)
@@ -310,9 +348,10 @@ def save_results(
         print("Summary of Saved Results:")
         print("="*60)
         print(f"1. Model Metrics:      {len(all_model_metrics)} records")
-        print(f"2. Clustering Scores:  {len(all_clustering_scores)} records")
-        print(f"3. SHAP Results:       {len(all_shap_results)} splits")
-        print(f"4. PCA Results:        {len(all_pca_results)} splits")
+        print(f"2. Global LIME:        {len(all_lime_results)} splits")
+        print(f"3. Clustering Scores:  {len(all_clustering_scores)} records")
+        print(f"4. SHAP Results:       {len(all_shap_results)} splits")
+        print(f"5. PCA Results:        {len(all_pca_results)} splits")
         print("="*60)
 
 
@@ -329,6 +368,7 @@ def load_results(results_dir='../results'):
     --------
     dict : Dictionary containing all results:
         - 'model_metrics': DataFrame of model performance metrics
+        - 'lime_results': List of global LIME analysis results
         - 'clustering_scores': DataFrame of clustering scores
         - 'shap_results': List of SHAP analysis results
         - 'pca_results': List of PCA analysis results
@@ -338,6 +378,9 @@ def load_results(results_dir='../results'):
     clustering_df = pd.read_csv(os.path.join(results_dir, 'all_clustering_scores.csv'))
 
     # Load pickles
+    with open(os.path.join(results_dir, 'all_global_lime.pkl'), 'rb') as f:
+        lime_results = pickle.load(f)
+
     with open(os.path.join(results_dir, 'all_shap_results.pkl'), 'rb') as f:
         shap_results = pickle.load(f)
 
@@ -346,6 +389,7 @@ def load_results(results_dir='../results'):
 
     return {
         'model_metrics': metrics_df,
+        'lime_results': lime_results,
         'clustering_scores': clustering_df,
         'shap_results': shap_results,
         'pca_results': pca_results

@@ -21,8 +21,14 @@ Optional:
 QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
 Shapley Klassifizierung für ursprüngliche LabelPa
 
-parameteroptimizer checkn, einzelnes sample hat besseren wert --> overfitting ?
-Gradient Boost mit
+
+Global Analysis
+Klassifizierung FN/FP?
+Clustering in shap_analysis ? 
+Voting ?
+
+Clustering Score Checken
+
 
 
 # Schreiben

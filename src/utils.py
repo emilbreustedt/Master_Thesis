@@ -16,6 +16,7 @@ import numpy as np
 import pickle
 import json
 import shap
+from lime.lime_tabular import LimeTabularExplainer
 
 # Helping Functions
 
@@ -297,78 +298,46 @@ Shapley-Values
 '''
 
 def get_shaps(current_model, scaled_train_data, scaled_test_data):
-    """
-    Loads cached shap values if possible or calculates and saves them.
-    """
-    '''
-    # Create shap directory if it doesn't exist
-    shap_dir = os.path.join('..', 'shaps')
-    os.makedirs(shap_dir, exist_ok=True)
-
-    # Create filename based on model name
-    shap_train_file = os.path.join(shap_dir, f'shap_values_train_{current_model['name']}')
-    shap_test_file = os.path.join(shap_dir, f'shap_values_test_{current_model['name']}')
-
-    # Check if SHAP values already exist
-    if os.path.exists(shap_train_file) and os.path.exists(shap_test_file):
-        print(f"Loading cached SHAP values for {current_model['name']}...")
-        
-        # Load SHAP values using pickle
-        with open(shap_train_file, 'rb') as f:
-            shap_values_train = pickle.load(f)
-        
-        with open(shap_test_file, 'rb') as f:
-            shap_values_test = pickle.load(f)
-        
-        print(f"✓ Loaded SHAP values from cache")
-
-    else:
-    '''
-    print(f"Calculating SHAP values for {current_model['name']}...")
+    model_name = current_model["name"]
+    clf = current_model["model"]["clf"]
     
-    # Tree Explainer 
+    # Try Tree-based explainer first (with probability output)
     try:
-        explainer = shap.Explainer(current_model["model"]["clf"])
+        explainer = shap.TreeExplainer(
+            clf, 
+            scaled_train_data, 
+            model_output='probability'
+        )
+        print(f"TreeExplainer used for {model_name}")
         shap_values_train = explainer.shap_values(scaled_train_data)
         shap_values_test = explainer.shap_values(scaled_test_data)
-        expected_value = explainer.expected_value[-1]
-
-    except: 
-        explainer = shap.Explainer(current_model["model"]["clf"].predict_proba, scaled_train_data)
+        expected_value = explainer.expected_value
+    
+    except:
+        # Use Permutation Explainer for all other models (naturally works with probabilities)
+        print(f"Permutation Explainer used for {model_name}")
+        explainer = shap.Explainer(clf.predict_proba, scaled_train_data)
         shap_values_train = explainer.shap_values(scaled_train_data)
         shap_values_test = explainer.shap_values(scaled_test_data)
-        expected_value = current_model["model"]["clf"].predict_proba(scaled_train_data).mean(axis=0)[-1]
+        expected_value = getattr(explainer, 'expected_value', 
+                                clf.predict_proba(scaled_train_data).mean(axis=0)[-1])
     
-    # Convert Gradient Boosting raw output to probability 
-    if current_model["name"] == "Gradient Boosting":
-        
-        def logit_to_prob(logit):
-            return 1 / (1 + np.exp(-logit))
-        
-        # Convert to probability contributions
-        shap_values_train = logit_to_prob(expected_value + shap_values_train) - logit_to_prob(expected_value)
-        shap_values_test = logit_to_prob(expected_value + shap_values_test) - logit_to_prob(expected_value)
-
-        expected_value = logit_to_prob(expected_value)
-        
-        
-    # Random Forest
-    if len(shap_values_train.shape) > 2:
-        shap_values_train = shap_values_train[:,:,1]
-        shap_values_test = shap_values_test[:,:,1]
-
+    # Handle multi-class output
+    if isinstance(shap_values_train, list):
+        shap_values_train = shap_values_train[-1]
+        shap_values_test = shap_values_test[-1]
+        if isinstance(expected_value, (list, np.ndarray)):
+            expected_value = expected_value[-1]
+    elif isinstance(shap_values_train, np.ndarray) and len(shap_values_train.shape) > 2:
+        shap_values_train = shap_values_train[:, :, -1]
+        shap_values_test = shap_values_test[:, :, -1]
+        if isinstance(expected_value, (list, np.ndarray)):
+            expected_value = expected_value[-1]
     
-    '''
-    # Save SHAP values using shap
-    print(f"Saving SHAP values to cache...")
-    with open(shap_train_file, 'wb') as f:
-        pickle.dump(shap_values_train, f)
-
-    with open(shap_test_file, 'wb') as f:
-        pickle.dump(shap_values_test, f)
-
-    print(f"SHAP values calculated and saved to {shap_dir}")
-    '''
+    # Ensure expected_value is scalar
+    if isinstance(expected_value, np.ndarray):
+        expected_value = expected_value.item() if expected_value.size == 1 else expected_value[-1]
+    
     return shap_values_train, shap_values_test, expected_value
 
 '''
