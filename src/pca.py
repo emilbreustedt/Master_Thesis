@@ -18,7 +18,6 @@ from plotting import plot_pca_shap_comparison, plot_pca_loadings_comparison
 
 def perform_pca_analysis(
     scaled_train_data,
-    scaled_test_data,
     shap_values_test,
     feature_names,
     plots_dir='../plots',
@@ -34,8 +33,6 @@ def perform_pca_analysis(
     -----------
     scaled_train_data : np.ndarray
         Scaled training data
-    scaled_test_data : np.ndarray
-        Scaled test data
     shap_values_test : np.ndarray
         SHAP values for test set
     feature_names : list or pd.Index
