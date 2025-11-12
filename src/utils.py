@@ -42,7 +42,7 @@ def read_subject_ids(txt_file):
     return subject_ids
 
 # Function to load the data into train and test sets
-def load_data(train_subject_ids, dataset_path, gradients=True, identifier=False):
+def load_data(train_subject_ids, dataset_path, gradients=True, adni = True, identifier=False):
     """
     Load and preprocess train and test data based on subject IDs.
 
@@ -64,13 +64,13 @@ def load_data(train_subject_ids, dataset_path, gradients=True, identifier=False)
     
     # Load the full dataset
     df = pd.read_csv(dataset_path)
-
+    
+    if adni:
+        df = df[df['source']=="ADNI"]
+    
     # Split into train and test based on subject IDs
     train_df = df[df['PTID'].isin(train_subject_ids)]
     test_df = df[~df['PTID'].isin(train_subject_ids)]
-    
-    #train_df = pd.read_csv(os.path.join("..", "data", "smci-pmci-data_two-seeds", f'seed-{366}-ADNI-train_{filter}.csv'))
-    #test_df = pd.read_csv(os.path.join("..", "data", "smci-pmci-data_two-seeds", f'seed-{366}-ADNI-test_{filter}.csv'))
 
     # Define column suffixes to include
     suffixes = ['z-score_out']

@@ -4,7 +4,6 @@ SHAP Analysis Module
 This module performs SHAP analysis on trained models, including:
 - Computing SHAP values for train and test sets
 - SHAP-based voting predictions
-- GMM clustering on SHAP values
 - Generating and saving various plots
 """
 
@@ -23,18 +22,14 @@ from sklearn.metrics import (
     roc_auc_score,
     accuracy_score,
     confusion_matrix,
-    classification_report,
-    calinski_harabasz_score
+    classification_report
 )
-from sklearn.mixture import GaussianMixture
 from sklearn.model_selection import train_test_split
 from sklearn.svm import SVC
 from sklearn.preprocessing import RobustScaler
 
 from utils import (
     get_shaps,
-    get_cm_data,
-    get_scaled_medians,
     setup_plot
 )
 from plotting import (
@@ -43,11 +38,7 @@ from plotting import (
     plot_voting_performance,
     plot_shap_violin,
     plot_shap_decision,
-    plot_comparison_scatter,
-    plot_cluster_performance,
-    plot_cluster_scatter,
-    plot_cluster_frequency_pie,
-    plot_nested_cluster_pie
+    plot_comparison_scatter
 )
 
 
@@ -90,12 +81,11 @@ def perform_shap_analysis(
         - 'best_model_info': Dict with detailed info about the best model
         - 'shap_values_train': SHAP values for training set
         - 'shap_values_test': SHAP values for test set
-        - 'best_gmm': Best GMM clustering model
-        - 'best_shap_idxs': Indices of best SHAP features for clustering
         - 'scaled_train_data': Scaled training data (for reuse)
         - 'scaled_test_data': Scaled test data (for reuse)
         - 'train_predictions': Model predictions on training set
         - 'test_predictions': Model predictions on test set
+        - 'post_classification': Results from SHAP-based post-classification (TP vs FP, TN vs FN)
     """
 
     if verbose:
@@ -117,12 +107,10 @@ def perform_shap_analysis(
     os.makedirs(os.path.join(plots_dir, "local", "SHAP", "violin"), exist_ok=True)
     os.makedirs(os.path.join(plots_dir, "local", "SHAP", "decision"), exist_ok=True)
     os.makedirs(os.path.join(plots_dir, "local", "SHAP", "comparison"), exist_ok=True)
-    os.makedirs(os.path.join(plots_dir, "clusters"), exist_ok=True)
 
     # Use the provided best model
     current_model = best_model
     clf = current_model["model"]["clf"]
-    scaler = current_model["model"]["scaler"]
     feature_names = current_model.get('feature_names')
 
     if verbose:
@@ -156,8 +144,6 @@ def perform_shap_analysis(
     )
 
     # Generate violin plot for test data
-    expected_value = clf.predict_proba(scaled_test_data).mean(axis=0)[0]
-
     if verbose:
         print(f"\nModel mean prediction for training data: {clf.predict_proba(scaled_train_data).mean(axis=0)}")
         print(f"Model mean prediction for test data: {clf.predict_proba(scaled_test_data).mean(axis=0)}")
@@ -218,171 +204,18 @@ def perform_shap_analysis(
         os.path.join(plots_dir, "performance", "Voting_Performance.png")
     )
 
-    # GMM Clustering on positive samples
-    if verbose:
-        print("\nPerforming GMM clustering...")
-
-    shap_values_train_positive = shap_values_train[train_labels]
-
-    score_total, best_score = [], -1
-    best_gmm = None
-    min_n_shap = 2
-
-    shap_importance_order = np.argsort(np.abs(shap_values_train_positive).mean(0))[::-1]
-
-    for n_clusters in range(2, 5):
-        scores = []
-
-        for n_shaps in range(min_n_shap, len(shap_values_train_positive[0])):
-            temp_train_data = shap_values_train_positive[:, shap_importance_order[:n_shaps]]
-
-            gmm = GaussianMixture(n_components=n_clusters, random_state=42)
-            gmm.fit(temp_train_data)
-            clusters_train = gmm.predict(temp_train_data)
-
-            score = calinski_harabasz_score(temp_train_data, clusters_train)
-            scores.append(score)
-
-            if score > best_score:
-                best_score = score
-                best_n_clusters = n_clusters
-                best_n_shaps = n_shaps
-                best_gmm = gmm
-                best_shap_idxs = shap_importance_order[:n_shaps]
-
-        score_total.append(scores)
-
-    # Plot clustering performance
-    plot_cluster_performance(
-        score_total,
-        min_n_shap,
-        len(shap_values_train_positive[0]),
-        os.path.join(plots_dir, "clusters", "cluster_performance.png")
-    )
-
-    best_shaps = [feature_names[idx] for idx in best_shap_idxs]
-
-    if verbose:
-        print(f"\nBest clustering configuration:")
-        print(f"  Calinski-Harabasz Score: {best_score:.2f}")
-        print(f"  Number of clusters: {best_n_clusters}")
-        print(f"  Number of SHAP values: {best_n_shaps}")
-        print(f"  Best features: {best_shaps}")
-
-    # Slice and predict clusters
-    shap_values_train_positive = shap_values_train_positive[:, best_shap_idxs]
-    clusters_train = best_gmm.predict(shap_values_train_positive)
-
-    # Cluster analysis
-    cluster_medians = get_scaled_medians(
-        np.array([np.pad(sub_arr, (0, max(0, len(shap_values_train[0]) - len(sub_arr))))
-                  for sub_arr in shap_values_train_positive]),
-        clusters_train
-    )
-
-    cluster_medians = scaler.inverse_transform(cluster_medians)
-    cluster_medians = cluster_medians[:, best_shap_idxs]
-    cluster_medians = pd.DataFrame(cluster_medians, columns=[feature_names[idx] for idx in best_shap_idxs])
-    cluster_medians.index.name = 'Cluster'
-
-    if verbose:
-        print("\nCluster Medians:")
-        print(cluster_medians)
-        print("\nCluster Frequencies:")
-        print({key: value / len(clusters_train) for key, value in Counter(clusters_train).items()})
-
-    # GMM to AD subtype mapping
-    gmm_to_ad_subtype_mapping = {
-        0: "'Easy to Diagnose'",
-        1: "'Hard to Diagnose'",
-        2: "Other",
-        3: "Cluster 4"
-    }
-
-    cluster_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in clusters_train])
-
-    # Plot train cluster frequencies
-    plot_cluster_frequency_pie(
-        cluster_labels,
-        'Relative Frequencies of Clusters in Train',
-        os.path.join(plots_dir, "clusters", "cluster_train_freq.png")
-    )
-
-    # Plot train clusters
-    plot_cluster_scatter(
-        shap_values_train_positive,
-        clusters_train,
-        best_shaps,
-        gmm_to_ad_subtype_mapping,
-        best_n_clusters,
-        'SHAP GMM Clusters - Train',
-        os.path.join(plots_dir, "clusters", "clusters_train.png")
-    )
-
-    # Test data clustering
-    shap_values_test_positive = shap_values_test[test_labels]
-    shap_values_test_positive = shap_values_test_positive[:, best_shap_idxs]
-    clusters_test = best_gmm.predict(shap_values_test_positive)
-    cluster_test_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in clusters_test])
-
-    # Plot test clusters
-    plot_cluster_scatter(
-        shap_values_test_positive,
-        clusters_test,
-        best_shaps,
-        gmm_to_ad_subtype_mapping,
-        best_n_clusters,
-        'SHAP GMM Clusters - Test',
-        os.path.join(plots_dir, "clusters", "clusters_test.png")
-    )
-
-    # Plot test cluster frequencies
-    plot_cluster_frequency_pie(
-        cluster_test_labels,
-        'Relative Frequencies of Clusters in Test',
-        os.path.join(plots_dir, "clusters", "cluster_test_freq.png")
-    )
-
-    # Generate CM data and plots
-    tp_idxs, tp_values, tp_shap_values, tp_cluster = get_cm_data(
-        (1, 1), scaled_test_data, shap_values_test, test_predictions, test_labels, best_gmm, best_shap_idxs
-    )
-    tn_idxs, tn_values, tn_shap_values, _ = get_cm_data(
-        (0, 0), scaled_test_data, shap_values_test, test_predictions, test_labels, best_gmm, best_shap_idxs
-    )
-    fp_idxs, fp_values, fp_shap_values, fp_cluster = get_cm_data(
-        (1, 0), scaled_test_data, shap_values_test, test_predictions, test_labels, best_gmm, best_shap_idxs
-    )
-    fn_idxs, fn_values, fn_shap_values, fn_cluster = get_cm_data(
-        (0, 1), scaled_test_data, shap_values_test, test_predictions, test_labels, best_gmm, best_shap_idxs
-    )
-
-    # Nested pie chart for TP/FP clusters
-    tp_cluster_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in tp_cluster])
-    fp_cluster_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in fp_cluster])
-
-    plot_nested_cluster_pie(
-        tp_cluster_labels,
-        fp_cluster_labels,
-        gmm_to_ad_subtype_mapping,
-        os.path.join(plots_dir, "clusters", "nested_test_freq.png")
-    )
-
-    # Comparison plots
-    _generate_comparison_plots(
-        tp_values, fp_values, tp_shap_values, fp_shap_values,
-        tn_values, fn_values, tn_shap_values, fn_shap_values,
-        best_shap_idxs, best_shaps, plots_dir
-    )
-
-    # Generate individual SHAP plots for each CM quadrant
+    # Generate SHAP detail plots for confusion matrix quadrants
     _generate_shap_detail_plots(
-        expected_value, scaled_test_data, feature_names,
-        tp_shap_values, tp_values, tp_cluster,
-        tn_shap_values, tn_values,
-        fp_shap_values, fp_values,
-        fn_shap_values, fn_values, fn_cluster,
-        gmm_to_ad_subtype_mapping, plots_dir
+        expected_value, scaled_test_data, shap_values_test,
+        test_predictions, test_labels, feature_names, plots_dir
+    )
+
+    # Perform post-classification on SHAP values
+    if verbose:
+        print("\nPerforming post-classification on SHAP values...")
+
+    post_classification_results = _perform_shap_post_classification(
+        shap_values_test, test_predictions, test_labels, verbose=verbose
     )
 
     if verbose:
@@ -401,51 +234,34 @@ def perform_shap_analysis(
         'feature_names': current_model.get('feature_names', []),
         'shap_values_train': shap_values_train,
         'shap_values_test': shap_values_test,
-        'best_gmm': best_gmm,
-        'best_shap_idxs': best_shap_idxs,
-        'best_n_clusters': best_n_clusters,
         'scaled_train_data': scaled_train_data,
         'scaled_test_data': scaled_test_data,
         'train_predictions': train_predictions,
-        'test_predictions': test_predictions
+        'test_predictions': test_predictions,
+        'post_classification': post_classification_results
     }
 
 
-def _generate_comparison_plots(tp_values, fp_values, tp_shap_values, fp_shap_values,
-                               tn_values, fn_values, tn_shap_values, fn_shap_values,
-                               best_shap_idxs, best_shaps, plots_dir):
-    """Generate comparison scatter plots for positive and negative samples."""
-
-    # Positive samples comparison (test)
-    plot_comparison_scatter(
-        tp_values, fp_values,
-        tp_shap_values, fp_shap_values,
-        best_shap_idxs, best_shaps,
-        ['True Positives', 'False Positives'],
-        ['#44863E', '#DE6F7A'],
-        'Comparison of Positive Samples in the Test Set',
-        os.path.join(plots_dir, "local", "SHAP", "comparison", "comparison_positive_test.png")
-    )
-
-    # Negative samples comparison (test)
-    plot_comparison_scatter(
-        tn_values, fn_values,
-        tn_shap_values, fn_shap_values,
-        best_shap_idxs, best_shaps,
-        ['True Negatives', 'False Negatives'],
-        ['#44863E', '#DE6F7A'],
-        'Comparison of Negative Samples in the Test Set',
-        os.path.join(plots_dir, "local", "SHAP", "comparison", "comparison_negative_test.png")
-    )
-
-
-def _generate_shap_detail_plots(expected_value, scaled_test_data, feature_names,
-                                tp_shap_values, tp_values, tp_cluster,
-                                tn_shap_values, tn_values,
-                                fp_shap_values, fp_values,
-                                fn_shap_values, fn_values, fn_cluster,
-                                gmm_to_ad_subtype_mapping, plots_dir):
+def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_test,
+                                test_predictions, test_labels, feature_names, plots_dir):
     """Generate detailed SHAP plots for each confusion matrix quadrant."""
+
+    # Get indices for each confusion matrix quadrant
+    tp_mask = (test_predictions == 1) & (test_labels == 1)
+    tn_mask = (test_predictions == 0) & (test_labels == 0)
+    fp_mask = (test_predictions == 1) & (test_labels == 0)
+    fn_mask = (test_predictions == 0) & (test_labels == 1)
+
+    # Extract data for each quadrant
+    tp_shap_values = shap_values_test[tp_mask]
+    tn_shap_values = shap_values_test[tn_mask]
+    fp_shap_values = shap_values_test[fp_mask]
+    fn_shap_values = shap_values_test[fn_mask]
+
+    tp_values = scaled_test_data[tp_mask]
+    tn_values = scaled_test_data[tn_mask]
+    fp_values = scaled_test_data[fp_mask]
+    fn_values = scaled_test_data[fn_mask]
 
     # Normalize features for violin plots
     tp_features_norm = (tp_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
@@ -460,12 +276,10 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, feature_names,
         os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.png")
     )
 
-    highlight_tp = [index for index, value in enumerate(tp_cluster) if value in ["Atypical AD"]]
     plot_shap_decision(
         expected_value, tp_shap_values, feature_names,
         "True Positive",
-        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png"),
-        highlight=highlight_tp
+        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png")
     )
 
     # True Negative plots
@@ -501,21 +315,190 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, feature_names,
         os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.png")
     )
 
-    # FN cluster frequency
-    fn_cluster_labels = pd.Series([gmm_to_ad_subtype_mapping.get(item, item) for item in fn_cluster])
-    plot_cluster_frequency_pie(
-        fn_cluster_labels,
-        'Relative Frequencies of Clusters in False Negative',
-        os.path.join(plots_dir, "clusters", "cluster_freq_fn.png")
-    )
-
-    highlight_fn = [index for index, value in enumerate(fn_cluster) if value in ["Atypical AD"]]
     plot_shap_decision(
         expected_value, fn_shap_values, feature_names,
         "False Negative",
-        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png"),
-        highlight=highlight_fn
+        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png")
     )
+
+
+def _perform_shap_post_classification(shap_values_test, test_predictions, test_labels, verbose=True):
+    """
+    Perform post-classification on SHAP values to distinguish between confusion matrix quadrants.
+
+    This trains SVM classifiers on SHAP values to separate:
+    1. True Positives (TP) vs False Positives (FP) - among positive predictions
+    2. True Negatives (TN) vs False Negatives (FN) - among negative predictions
+
+    Parameters:
+    -----------
+    shap_values_test : np.ndarray
+        SHAP values for test set (n_samples x n_features)
+    test_predictions : np.ndarray
+        Model predictions on test set
+    test_labels : pd.Series or np.ndarray
+        True labels for test set
+    verbose : bool
+        Whether to print progress information
+
+    Returns:
+    --------
+    dict : Dictionary containing:
+        - 'tp_vs_fp': Results for TP vs FP classification
+        - 'tn_vs_fn': Results for TN vs FN classification
+    """
+
+    # Get confusion matrix quadrant masks
+    tp_mask = (test_predictions == 1) & (test_labels == 1)
+    tn_mask = (test_predictions == 0) & (test_labels == 0)
+    fp_mask = (test_predictions == 1) & (test_labels == 0)
+    fn_mask = (test_predictions == 0) & (test_labels == 1)
+
+    # Extract SHAP values for each quadrant
+    tp_shap_values = shap_values_test[tp_mask]
+    tn_shap_values = shap_values_test[tn_mask]
+    fp_shap_values = shap_values_test[fp_mask]
+    fn_shap_values = shap_values_test[fn_mask]
+
+    results = {}
+
+    # ============================================================================
+    # Post-Classification 1: TP vs FP (among positive predictions)
+    # ============================================================================
+    if len(tp_shap_values) > 0 and len(fp_shap_values) > 0:
+        # Combine arrays and create labels (1 = TP, 0 = FP)
+        X_positive = np.vstack([tp_shap_values, fp_shap_values])
+        y_positive = np.concatenate([
+            np.ones(tp_shap_values.shape[0]),
+            np.zeros(fp_shap_values.shape[0])
+        ])
+
+        # Only perform split if we have enough samples
+        if len(X_positive) >= 10:  # Minimum samples for meaningful split
+            # Split into train and test sets (80-20 split)
+            X_train, X_test, y_train, y_test = train_test_split(
+                X_positive, y_positive, test_size=0.2, random_state=42, stratify=y_positive
+            )
+
+            # Scale SHAP values
+            scaler_svm = RobustScaler()
+            X_train_scaled = scaler_svm.fit_transform(X_train)
+            X_test_scaled = scaler_svm.transform(X_test)
+
+            # Train SVM classifier with linear kernel
+            svm_model = SVC(kernel='linear', class_weight='balanced', probability=True, random_state=42)
+            svm_model.fit(X_train_scaled, y_train)
+
+            # Make predictions
+            y_pred = svm_model.predict(X_test_scaled)
+            y_pred_proba = svm_model.predict_proba(X_test_scaled)[:, 1]
+
+            # Calculate metrics
+            accuracy = accuracy_score(y_test, y_pred)
+            auc = roc_auc_score(y_test, y_pred_proba)
+            cm = confusion_matrix(y_test, y_pred)
+
+            results['tp_vs_fp'] = {
+                'accuracy': float(accuracy),
+                'auc': float(auc),
+                'confusion_matrix': cm.tolist(),
+                'n_samples_train': len(X_train),
+                'n_samples_test': len(X_test),
+                'n_tp': int(tp_shap_values.shape[0]),
+                'n_fp': int(fp_shap_values.shape[0])
+            }
+
+            if verbose:
+                print(f"\n  TP vs FP Classification:")
+                print(f"    Accuracy: {accuracy:.4f}, AUC: {auc:.4f}")
+                print(f"    Training samples: {len(X_train)} (TP: {int((y_train == 1).sum())}, FP: {int((y_train == 0).sum())})")
+                print(f"    Test samples: {len(X_test)} (TP: {int((y_test == 1).sum())}, FP: {int((y_test == 0).sum())})")
+        else:
+            results['tp_vs_fp'] = {
+                'error': 'Insufficient samples for classification',
+                'n_tp': int(tp_shap_values.shape[0]),
+                'n_fp': int(fp_shap_values.shape[0])
+            }
+            if verbose:
+                print(f"\n  TP vs FP: Skipped (insufficient samples: {len(X_positive)})")
+    else:
+        results['tp_vs_fp'] = {
+            'error': 'Missing TP or FP samples',
+            'n_tp': int(tp_shap_values.shape[0]) if len(tp_shap_values) > 0 else 0,
+            'n_fp': int(fp_shap_values.shape[0]) if len(fp_shap_values) > 0 else 0
+        }
+        if verbose:
+            print(f"\n  TP vs FP: Skipped (missing TP or FP samples)")
+
+    # ============================================================================
+    # Post-Classification 2: TN vs FN (among negative predictions)
+    # ============================================================================
+    if len(tn_shap_values) > 0 and len(fn_shap_values) > 0:
+        # Combine arrays and create labels (1 = TN, 0 = FN)
+        X_negative = np.vstack([tn_shap_values, fn_shap_values])
+        y_negative = np.concatenate([
+            np.ones(tn_shap_values.shape[0]),
+            np.zeros(fn_shap_values.shape[0])
+        ])
+
+        # Only perform split if we have enough samples
+        if len(X_negative) >= 10:
+            # Split into train and test sets (80-20 split)
+            X_train, X_test, y_train, y_test = train_test_split(
+                X_negative, y_negative, test_size=0.2, random_state=42, stratify=y_negative
+            )
+
+            # Scale SHAP values
+            scaler_svm = RobustScaler()
+            X_train_scaled = scaler_svm.fit_transform(X_train)
+            X_test_scaled = scaler_svm.transform(X_test)
+
+            # Train SVM classifier with linear kernel
+            svm_model = SVC(kernel='linear', class_weight='balanced', probability=True, random_state=42)
+            svm_model.fit(X_train_scaled, y_train)
+
+            # Make predictions
+            y_pred = svm_model.predict(X_test_scaled)
+            y_pred_proba = svm_model.predict_proba(X_test_scaled)[:, 1]
+
+            # Calculate metrics
+            accuracy = accuracy_score(y_test, y_pred)
+            auc = roc_auc_score(y_test, y_pred_proba)
+            cm = confusion_matrix(y_test, y_pred)
+
+            results['tn_vs_fn'] = {
+                'accuracy': float(accuracy),
+                'auc': float(auc),
+                'confusion_matrix': cm.tolist(),
+                'n_samples_train': len(X_train),
+                'n_samples_test': len(X_test),
+                'n_tn': int(tn_shap_values.shape[0]),
+                'n_fn': int(fn_shap_values.shape[0])
+            }
+
+            if verbose:
+                print(f"\n  TN vs FN Classification:")
+                print(f"    Accuracy: {accuracy:.4f}, AUC: {auc:.4f}")
+                print(f"    Training samples: {len(X_train)} (TN: {int((y_train == 1).sum())}, FN: {int((y_train == 0).sum())})")
+                print(f"    Test samples: {len(X_test)} (TN: {int((y_test == 1).sum())}, FN: {int((y_test == 0).sum())})")
+        else:
+            results['tn_vs_fn'] = {
+                'error': 'Insufficient samples for classification',
+                'n_tn': int(tn_shap_values.shape[0]),
+                'n_fn': int(fn_shap_values.shape[0])
+            }
+            if verbose:
+                print(f"\n  TN vs FN: Skipped (insufficient samples: {len(X_negative)})")
+    else:
+        results['tn_vs_fn'] = {
+            'error': 'Missing TN or FN samples',
+            'n_tn': int(tn_shap_values.shape[0]) if len(tn_shap_values) > 0 else 0,
+            'n_fn': int(fn_shap_values.shape[0]) if len(fn_shap_values) > 0 else 0
+        }
+        if verbose:
+            print(f"\n  TN vs FN: Skipped (missing TN or FN samples)")
+
+    return results
 
 
 if __name__ == "__main__":

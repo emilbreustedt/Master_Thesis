@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 from sklearn.decomposition import PCA
 
-from plotting import plot_pca_shap_comparison, plot_pca_loadings_comparison
+from plotting import plot_pca_shap_comparison, plot_pca_loadings_comparison, plot_pca_shap_comparison_signed
 
 
 def perform_pca_analysis(
@@ -147,6 +147,16 @@ def perform_pca_analysis(
         comparison_df=comparison_df,
         n_components=min(3, n_components),
         save_path=os.path.join(pca_plots_dir, "pca_loadings_comparison.png")
+    )
+
+    # Plot 3: Signed PCA vs Shapley comparison
+    plot_pca_shap_comparison_signed(
+        pc_loadings=pc_loadings,
+        shap_values=shap_values_test,
+        feature_names=feature_names,
+        n_components=n_components,
+        n_top_features=n_top_features,
+        save_path=os.path.join(pca_plots_dir, "pca_shap_comparison_signed.png")
     )
 
     if verbose:
