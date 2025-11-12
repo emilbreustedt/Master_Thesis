@@ -42,7 +42,7 @@ def read_subject_ids(txt_file):
     return subject_ids
 
 # Function to load the data into train and test sets
-def load_data(train_subject_ids, dataset_path, gradients=True, adni = True, identifier=False):
+def load_data(train_subject_ids, dataset_path, gradients=True, adni=True):
     """
     Load and preprocess train and test data based on subject IDs.
 
@@ -52,43 +52,86 @@ def load_data(train_subject_ids, dataset_path, gradients=True, adni = True, iden
         List of subject IDs (PTID) for training set
     dataset_path : str
         Path to the dataset.csv file
-    gradients : bool
-        Whether to include gradient features
-    identifier : bool
-        Whether to add an ID column
+    gradients : bool, default=True
+        Whether to include gradient features (calculated from z-score_delta).
+        If True: returns 58 features (29 baseline + 29 gradients)
+        If False: returns 29 features (baseline only)
+    adni : bool, default=True
+        Whether to filter for ADNI source only
 
     Returns:
     --------
     train_features, train_labels, test_features, test_labels
     """
-    
+
     # Load the full dataset
     df = pd.read_csv(dataset_path)
-    
+
     if adni:
         df = df[df['source']=="ADNI"]
-    
+
     # Split into train and test based on subject IDs
     train_df = df[df['PTID'].isin(train_subject_ids)]
     test_df = df[~df['PTID'].isin(train_subject_ids)]
 
-    # Define column suffixes to include
-    suffixes = ['z-score_out']
+    # Get all brain region features (29 regions)
+    # These are all columns ending with 'z-score_out'
+    baseline_cols = [col for col in df.columns if col.endswith('z-score_out')]
+
+    # Extract the feature names (brain regions) by removing the suffix
+    decline_features = [col.replace('_z-score_out', '') for col in baseline_cols]
+
+    # Select baseline features for both train and test
+    train_features = train_df[baseline_cols].copy()
+    test_features = test_df[baseline_cols].copy()
+
+    # If gradients are requested, calculate scaled gradients
     if gradients:
-        suffixes.append('z-score_delta')
+        # Calculate scaled gradients for train set
+        for key in decline_features:
+            delta_col = f'{key}_z-score_delta'
+            gradient_col = f'{key}_scaled_gradient'
 
-    # Select feature columns
-    train_features = train_df[[col for col in train_df.columns if any(col.endswith(s) for s in suffixes)]]
-    test_features = test_df[[col for col in test_df.columns if any(col.endswith(s) for s in suffixes)]]
+            train_features[gradient_col] = (
+                train_df[delta_col] / train_df["days_since_baseline_delta"].apply(
+                    lambda delta_t: (
+                        .25 * np.tanh(delta_t - 1) + 1
+                    ) if delta_t <= 1 else (
+                        .25 * np.tanh(2 * (delta_t - 1)) + 1
+                    )
+                )
+            )
 
-    # Create identifier column if requested
-    if identifier:
-        train_features['ID'] = train_df['PTID'] + '_' + train_df['days_since_baseline_out'].str.replace(' days', '') + '_' + train_df['UIID_out']
-        test_features['ID'] = test_df['PTID'] + '_' + test_df['days_since_baseline_out'].str.replace(' days', '') + '_' + test_df['UIID_out']
+        # Calculate scaled gradients for test set
+        for key in decline_features:
+            delta_col = f'{key}_z-score_delta'
+            gradient_col = f'{key}_scaled_gradient'
 
-    # Clean up column names
-    train_features.columns = [col.replace("z-score_out", "").replace("z-score_delta", "gradient").replace("_", " ").strip() for col in train_features.columns]
-    test_features.columns = [col.replace("z-score_out", "").replace("z-score_delta", "gradient").replace("_", " ").strip() for col in test_features.columns]
+            test_features[gradient_col] = (
+                test_df[delta_col] / test_df["days_since_baseline_delta"].apply(
+                    lambda delta_t: (
+                        .25 * np.tanh(delta_t - 1) + 1
+                    ) if delta_t <= 1 else (
+                        .25 * np.tanh(2 * (delta_t - 1)) + 1
+                    )
+                )
+            )
+
+    # Clean up column names - remove suffixes and underscores
+    train_features.columns = [
+        col.replace("_z-score_out", "")
+           .replace("_scaled_gradient", " gradient")
+           .replace("_", " ")
+           .strip()
+        for col in train_features.columns
+    ]
+    test_features.columns = [
+        col.replace("_z-score_out", "")
+           .replace("_scaled_gradient", " gradient")
+           .replace("_", " ")
+           .strip()
+        for col in test_features.columns
+    ]
 
     # Convert labels: 'pMCI' -> True, 'sMCI' -> False
     train_labels = train_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})

@@ -31,7 +31,6 @@ def run_pipeline(
     plots_dir='../plots',
     params_file='../models/best_model_params_all_seeds.json',
     use_gradients=True,
-    use_identifier=False,
     max_splits=None,
     verbose=True
 ):
@@ -49,9 +48,9 @@ def run_pipeline(
     params_file : str
         Path to the JSON file with optimized model parameters
     use_gradients : bool
-        Whether to use gradient features
-    use_identifier : bool
-        Whether to use identifier features
+        Whether to use gradient features (default=True)
+        If True: 58 features (29 baseline + 29 gradients)
+        If False: 29 features (baseline only)
     max_splits : int, optional
         Maximum number of splits to process (for testing)
     verbose : bool
@@ -108,8 +107,7 @@ def run_pipeline(
         train_features, train_labels, test_features, test_labels = load_data(
             train_subject_ids=train_subject_ids,
             dataset_path=dataset_path,
-            gradients=use_gradients,
-            identifier=use_identifier
+            gradients=use_gradients
         )
 
         # Train all models with optimized parameters
@@ -417,8 +415,6 @@ if __name__ == '__main__':
                         help='Maximum number of splits to process (for testing)')
     parser.add_argument('--no-gradients', action='store_true',
                         help='Do not use gradient features')
-    parser.add_argument('--use-identifier', action='store_true',
-                        help='Use identifier features')
     parser.add_argument('--quiet', action='store_true',
                         help='Suppress progress output')
 
@@ -431,7 +427,6 @@ if __name__ == '__main__':
         plots_dir=args.plots_dir,
         params_file=args.params_file,
         use_gradients=not args.no_gradients,
-        use_identifier=args.use_identifier,
         max_splits=args.max_splits,
         verbose=not args.quiet
     )
