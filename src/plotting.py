@@ -1905,3 +1905,214 @@ def plot_lime_quality_check(lime_metrics, save_path):
 
     plt.savefig(save_path, bbox_inches="tight")
     plt.close()
+
+
+def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save_path,
+                                   n_components=6, n_top_features=10):
+    """
+    Analyze and visualize signed SHAP importance in different Principal Components
+    to identify potential disease subtypes.
+
+    This plot shows how different features contribute (with direction) to each PC,
+    averaged across all splits. Different PCs may represent different disease subtypes
+    or pathways, with distinct feature profiles.
+
+    Parameters:
+    -----------
+    pca_results : list of dict
+        List of PCA result dictionaries, each containing:
+        - 'pc_loadings': PC loadings (n_components x n_features)
+        - 'explained_variance': Explained variance for each PC
+        - 'split': split name
+    shap_results : list of dict
+        List of SHAP result dictionaries, each containing:
+        - 'shap_values_test': SHAP values for test set
+        - 'split': split name
+    feature_names : list or pd.Index
+        Names of all features
+    save_path : str
+        Full path to save the figure
+    n_components : int, default=6
+        Number of principal components to analyze
+    n_top_features : int, default=10
+        Number of top features to show per component
+
+    Returns:
+    --------
+    dict : Dictionary containing analysis results for further use
+    """
+    if len(pca_results) == 0 or len(shap_results) == 0:
+        print("Warning: No PCA or SHAP results provided")
+        return
+
+    # Step 1: Calculate mean signed SHAP values across all splits
+    print(f"Calculating mean signed SHAP values across {len(shap_results)} splits...")
+
+    all_mean_shap = []
+    for result in shap_results:
+        # Mean SHAP values (keeping sign) for each feature
+        mean_shap_signed = result['shap_values_test'].mean(axis=0)
+        all_mean_shap.append(mean_shap_signed)
+
+    # Average signed SHAP across all splits (n_features,)
+    global_mean_shap_signed = np.array(all_mean_shap).mean(axis=0)
+
+    # Also calculate mean absolute SHAP for ranking
+    all_abs_shap = []
+    for result in shap_results:
+        mean_abs_shap = np.abs(result['shap_values_test']).mean(axis=0)
+        all_abs_shap.append(mean_abs_shap)
+
+    global_mean_shap_abs = np.array(all_abs_shap).mean(axis=0)
+
+    # Step 2: Calculate mean PC loadings across all splits
+    print(f"Calculating mean PC loadings across {len(pca_results)} splits...")
+
+    all_pc_loadings = []
+    all_explained_var = []
+
+    for result in pca_results:
+        pc_loadings = result['pc_loadings']  # (n_components, n_features)
+        all_pc_loadings.append(pc_loadings[:n_components, :])
+        all_explained_var.append(result['explained_variance'][:n_components])
+
+    # Average PC loadings across splits (n_components, n_features)
+    mean_pc_loadings = np.array(all_pc_loadings).mean(axis=0)
+    mean_explained_var = np.array(all_explained_var).mean(axis=0)
+    std_explained_var = np.array(all_explained_var).std(axis=0)
+
+    # Step 3: Create comprehensive visualization
+    fig = plt.figure(figsize=(32, 6.5 * n_components))
+    gs = fig.add_gridspec(n_components, 3, hspace=0.6, wspace=0.5,
+                          width_ratios=[1.5, 1.5, 1])
+
+    pc_feature_profiles = []
+
+    for pc_idx in range(n_components):
+        # Get PC loadings for this component
+        pc_loading = mean_pc_loadings[pc_idx, :]  # (n_features,)
+
+        # Weight SHAP values by PC loadings to see which features are important
+        # in this specific component
+        weighted_shap = global_mean_shap_signed * pc_loading
+        weighted_shap_abs = global_mean_shap_abs * np.abs(pc_loading)
+
+        # Find top features for this PC by weighted absolute SHAP
+        top_indices = np.argsort(np.abs(weighted_shap_abs))[-n_top_features:][::-1]
+        top_feature_names = [feature_names[i] for i in top_indices]
+
+        # Store profile
+        pc_feature_profiles.append({
+            'pc': pc_idx,
+            'explained_var': mean_explained_var[pc_idx],
+            'top_features': top_feature_names,
+            'top_indices': top_indices,
+            'weighted_shap': weighted_shap[top_indices],
+            'pc_loading': pc_loading[top_indices],
+            'mean_shap': global_mean_shap_signed[top_indices],
+            'abs_shap': global_mean_shap_abs[top_indices]
+        })
+
+        # === Plot 1: Weighted SHAP values (signed) ===
+        ax1 = fig.add_subplot(gs[pc_idx, 0])
+
+        colors = ['#d62728' if v < 0 else '#2ca02c' for v in weighted_shap[top_indices]]
+        bars1 = ax1.barh(range(len(top_indices)), weighted_shap[top_indices],
+                         color=colors, alpha=0.7, edgecolor='black', linewidth=0.5)
+
+        ax1.set_yticks(range(len(top_indices)))
+        ax1.set_yticklabels(top_feature_names, fontsize=9)
+        ax1.set_xlabel('Weighted Signed SHAP\n(SHAP × PC Loading)', fontsize=10)
+        ax1.set_title(f'PC{pc_idx+1} Feature Profile\n'
+                     f'(Explains {mean_explained_var[pc_idx]:.1%} ± {std_explained_var[pc_idx]:.1%} variance)',
+                     fontsize=12, fontweight='bold')
+        ax1.axvline(x=0, color='black', linestyle='-', linewidth=0.8)
+        ax1.grid(True, alpha=0.3, axis='x')
+        ax1.spines['top'].set_visible(False)
+        ax1.spines['right'].set_visible(False)
+
+        # === Plot 2: PC Loading vs SHAP importance ===
+        ax2 = fig.add_subplot(gs[pc_idx, 1])
+
+        # Scatter plot: PC loading (x) vs absolute SHAP (y)
+        scatter = ax2.scatter(pc_loading[top_indices],
+                            global_mean_shap_abs[top_indices],
+                            s=150, alpha=0.6, c=range(len(top_indices)),
+                            cmap='viridis', edgecolors='black', linewidth=0.5)
+
+        # Annotate top 5 features
+        for i in range(min(5, len(top_indices))):
+            ax2.annotate(top_feature_names[i],
+                        (pc_loading[top_indices[i]], global_mean_shap_abs[top_indices[i]]),
+                        xytext=(5, 5), textcoords='offset points',
+                        fontsize=8, alpha=0.7)
+
+        ax2.axvline(x=0, color='gray', linestyle='--', linewidth=1, alpha=0.5)
+        ax2.set_xlabel('PC Loading (Component Weight)', fontsize=10)
+        ax2.set_ylabel('Mean Absolute SHAP', fontsize=10)
+        ax2.set_title(f'PC{pc_idx+1}: Loading vs SHAP Importance',
+                     fontsize=12, fontweight='bold')
+        ax2.grid(True, alpha=0.3)
+        ax2.spines['top'].set_visible(False)
+        ax2.spines['right'].set_visible(False)
+
+        # === Plot 3: Signed SHAP distribution ===
+        ax3 = fig.add_subplot(gs[pc_idx, 2])
+
+        signed_shap_vals = global_mean_shap_signed[top_indices]
+        colors_shap = ['#d62728' if v < 0 else '#2ca02c' for v in signed_shap_vals]
+
+        bars3 = ax3.barh(range(len(top_indices)), signed_shap_vals,
+                        color=colors_shap, alpha=0.7, edgecolor='black', linewidth=0.5)
+
+        ax3.set_yticks(range(len(top_indices)))
+        ax3.set_yticklabels(top_feature_names, fontsize=9)
+        ax3.set_xlabel('Mean Signed SHAP\n(Across All Splits)', fontsize=10)
+        ax3.set_title(f'PC{pc_idx+1}: SHAP Direction', fontsize=12, fontweight='bold')
+        ax3.axvline(x=0, color='black', linestyle='-', linewidth=0.8)
+        ax3.grid(True, alpha=0.3, axis='x')
+        ax3.spines['top'].set_visible(False)
+        ax3.spines['right'].set_visible(False)
+
+    # Add overall title (very close to plots)
+    fig.suptitle('Disease Subtype Analysis: Feature Profiles Across Principal Components\n'
+                 'Different PCs may represent different disease mechanisms or subtypes',
+                 fontsize=16, fontweight='bold')
+
+    # Add legend (very close to plots)
+    red_patch = mpatches.Patch(color='#d62728', alpha=0.7, label='Negative contribution')
+    green_patch = mpatches.Patch(color='#2ca02c', alpha=0.7, label='Positive contribution')
+    fig.legend(handles=[green_patch, red_patch], loc='lower center', ncol=2, fontsize=11)
+
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+    print(f"✓ PC-SHAP subtype analysis plot saved to {save_path}")
+
+    # Print summary
+    print(f"\nSubtype Analysis Summary:")
+    print("="*80)
+    for profile in pc_feature_profiles:
+        print(f"\nPC{profile['pc']+1} (explains {profile['explained_var']:.1%} of variance):")
+        print(f"  Top features: {', '.join(profile['top_features'][:5])}")
+
+        # Identify predominant direction
+        pos_count = np.sum(profile['weighted_shap'] > 0)
+        neg_count = np.sum(profile['weighted_shap'] < 0)
+
+        if pos_count > neg_count:
+            print(f"  Predominant direction: POSITIVE ({pos_count}/{len(profile['top_features'])} features)")
+        else:
+            print(f"  Predominant direction: NEGATIVE ({neg_count}/{len(profile['top_features'])} features)")
+
+    print("="*80)
+
+    # Return analysis results
+    return {
+        'pc_profiles': pc_feature_profiles,
+        'mean_pc_loadings': mean_pc_loadings,
+        'mean_explained_var': mean_explained_var,
+        'global_mean_shap_signed': global_mean_shap_signed,
+        'global_mean_shap_abs': global_mean_shap_abs,
+        'feature_names': feature_names
+    }

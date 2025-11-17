@@ -363,7 +363,7 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
         shap_values_train = explainer.shap_values(scaled_train_data)
         shap_values_test = explainer.shap_values(scaled_test_data)
         expected_value = getattr(explainer, 'expected_value', 
-                                clf.predict_proba(scaled_train_data).mean(axis=0)[-1])
+                                clf.predict(scaled_train_data).mean(axis=0))
     
     # Handle multi-class output
     if isinstance(shap_values_train, list):
