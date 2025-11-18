@@ -70,30 +70,23 @@ def load_data(train_subject_ids, dataset_path, gradients=True, adni=True):
     if adni:
         df = df[df['source']=="ADNI"]
 
-    # Split into train and test based on subject IDs
-    train_df = df[df['PTID'].isin(train_subject_ids)]
-    test_df = df[~df['PTID'].isin(train_subject_ids)]
+    # Get all brain region features (29 regions) ending with 'z-score_out'
+    zscore_cols = [col for col in df.columns if col.endswith('z-score_out')]
+    
+    # Select baseline features for full dataset
+    features = df[zscore_cols].copy()
 
-    # Get all brain region features (29 regions)
-    # These are all columns ending with 'z-score_out'
-    baseline_cols = [col for col in df.columns if col.endswith('z-score_out')]
-
-    # Extract the feature names (brain regions) by removing the suffix
-    decline_features = [col.replace('_z-score_out', '') for col in baseline_cols]
-
-    # Select baseline features for both train and test
-    train_features = train_df[baseline_cols].copy()
-    test_features = test_df[baseline_cols].copy()
-
-    # If gradients are requested, calculate scaled gradients
+    # If gradients are requested, calculate scaled gradients on full dataset
     if gradients:
-        # Calculate scaled gradients for train set
-        for key in decline_features:
-            delta_col = f'{key}_z-score_delta'
-            gradient_col = f'{key}_scaled_gradient'
+        # Calculate scaled gradients for the entire dataset in a single loop
+        for zscore_col in zscore_cols:
+            # Use z-score delta for gradient calculation
+            delta_col = zscore_col.replace('_out', '_delta')
+            gradient_col = f'{zscore_col}_scaled_gradient'
 
-            train_features[gradient_col] = (
-                train_df[delta_col] / train_df["days_since_baseline_delta"].apply(
+            # Calculate gradients for entire dataset using z-score delta
+            features[gradient_col] = (
+                df[delta_col] / (df["days_since_baseline_delta"] / 365).apply(
                     lambda delta_t: (
                         .25 * np.tanh(delta_t - 1) + 1
                     ) if delta_t <= 1 else (
@@ -102,40 +95,24 @@ def load_data(train_subject_ids, dataset_path, gradients=True, adni=True):
                 )
             )
 
-        # Calculate scaled gradients for test set
-        for key in decline_features:
-            delta_col = f'{key}_z-score_delta'
-            gradient_col = f'{key}_scaled_gradient'
-
-            test_features[gradient_col] = (
-                test_df[delta_col] / test_df["days_since_baseline_delta"].apply(
-                    lambda delta_t: (
-                        .25 * np.tanh(delta_t - 1) + 1
-                    ) if delta_t <= 1 else (
-                        .25 * np.tanh(2 * (delta_t - 1)) + 1
-                    )
-                )
-            )
-
-    # Clean up column names - remove suffixes and underscores
-    train_features.columns = [
+    # Clean up column names
+    features.columns = [
         col.replace("_z-score_out", "")
            .replace("_scaled_gradient", " gradient")
            .replace("_", " ")
            .strip()
-        for col in train_features.columns
+        for col in features.columns
     ]
-    test_features.columns = [
-        col.replace("_z-score_out", "")
-           .replace("_scaled_gradient", " gradient")
-           .replace("_", " ")
-           .strip()
-        for col in test_features.columns
-    ]
+
+    # Split into train and test based on subject IDs
+    train_mask = df['PTID'].isin(train_subject_ids)
+    train_features = features[train_mask].copy()
+    test_features = features[~train_mask].copy()
 
     # Convert labels: 'pMCI' -> True, 'sMCI' -> False
-    train_labels = train_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
-    test_labels = test_df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
+    labels = df['diagnosis_group'].map({'pMCI': True, 'sMCI': False})
+    train_labels = labels[train_mask]
+    test_labels = labels[~train_mask]
 
     return train_features, train_labels, test_features, test_labels
 
@@ -360,22 +337,33 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
         # Use Permutation Explainer for all other models (naturally works with probabilities)
         print(f"Permutation Explainer used for {model_name}")
         explainer = shap.Explainer(clf.predict_proba, scaled_train_data)
-        shap_values_train = explainer.shap_values(scaled_train_data)
-        shap_values_test = explainer.shap_values(scaled_test_data)
-        expected_value = getattr(explainer, 'expected_value', 
-                                clf.predict(scaled_train_data).mean(axis=0))
-    
-    # Handle multi-class output
-    if isinstance(shap_values_train, list):
-        shap_values_train = shap_values_train[-1]
-        shap_values_test = shap_values_test[-1]
-        if isinstance(expected_value, (list, np.ndarray)):
-            expected_value = expected_value[-1]
-    elif isinstance(shap_values_train, np.ndarray) and len(shap_values_train.shape) > 2:
+        
+        # Use explainer() instead of shap_values() to get Explanation objects
+        shap_explanation_train = explainer(scaled_train_data)
+        shap_explanation_test = explainer(scaled_test_data)
+        
+        # Extract SHAP values and base values
+        shap_values_train = shap_explanation_train.values
+        shap_values_test = shap_explanation_test.values
+        
+        # Get the expected value from base_values
+        # base_values contains the expected value for each instance
+        # They should all be the same, so take the first one
+        if hasattr(shap_explanation_train, 'base_values'):
+            base_vals = shap_explanation_train.base_values
+            # For binary classification, might be 2D array
+            if isinstance(base_vals, np.ndarray) and len(base_vals.shape) > 1:
+                expected_value = base_vals[0, -1]  # First instance, class 1
+            else:
+                expected_value = base_vals[0] if len(base_vals.shape) == 1 else base_vals[0, 0]
+        else:
+            # Fallback: compute from predictions on background data
+            expected_value = clf.predict_proba(scaled_train_data).mean(axis=0)[-1]
+
+    # Slice for RF
+    if isinstance(shap_values_train, np.ndarray) and len(shap_values_train.shape) > 2:
         shap_values_train = shap_values_train[:, :, -1]
         shap_values_test = shap_values_test[:, :, -1]
-        if isinstance(expected_value, (list, np.ndarray)):
-            expected_value = expected_value[-1]
     
     # Ensure expected_value is scalar
     if isinstance(expected_value, np.ndarray):
