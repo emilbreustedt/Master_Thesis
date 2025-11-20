@@ -146,6 +146,11 @@ def plot_shap_violin(shap_values, features, feature_names, title, save_path, max
     max_display : int
         Maximum number of features to display
     """
+    # Defensive validation: check for minimum sample count
+    if len(shap_values) < 2:
+        print(f"Warning: Cannot create violin plot '{title}' with {len(shap_values)} sample(s). Minimum 2 required.")
+        return
+
     shap.plots.violin(
         shap_values,
         features=features,
@@ -865,7 +870,6 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
         # 2. Root mean squared deviation
         rmsd = np.sqrt(((split_mean_shap[i] - global_mean_shap) ** 2).mean())
 
-        # 3. Coefficient of variation (if using per-feature std)
         cv = np.abs((split_mean_shap[i] - global_mean_shap) / (global_mean_shap + 1e-10)).mean()
 
         deviations.append({

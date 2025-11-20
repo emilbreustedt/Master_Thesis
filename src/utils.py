@@ -72,7 +72,7 @@ def load_data(train_subject_ids, dataset_path, gradients=True, adni=True):
 
     # Get all brain region features (29 regions) ending with 'z-score_out'
     zscore_cols = [col for col in df.columns if col.endswith('z-score_out')]
-    
+
     # Select baseline features for full dataset
     features = df[zscore_cols].copy()
 
@@ -95,6 +95,8 @@ def load_data(train_subject_ids, dataset_path, gradients=True, adni=True):
                 )
             )
 
+    
+    
     # Clean up column names
     features.columns = [
         col.replace("_z-score_out", "")

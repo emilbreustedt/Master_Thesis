@@ -246,6 +246,9 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
                                 test_predictions, test_labels, feature_names, plots_dir):
     """Generate detailed SHAP plots for each confusion matrix quadrant."""
 
+    # Minimum samples required for violin plot (needs at least 2 for meaningful distribution)
+    MIN_SAMPLES_FOR_VIOLIN = 2
+
     # Get indices for each confusion matrix quadrant
     tp_mask = (test_predictions == 1) & (test_labels == 1)
     tn_mask = (test_predictions == 0) & (test_labels == 0)
@@ -270,56 +273,72 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
     fn_features_norm = (fn_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
 
     # True Positive plots
-    plot_shap_violin(
-        tp_shap_values, tp_features_norm, feature_names,
-        "True Positive",
-        os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.png")
-    )
+    if len(tp_shap_values) >= MIN_SAMPLES_FOR_VIOLIN:
+        plot_shap_violin(
+            tp_shap_values, tp_features_norm, feature_names,
+            "True Positive",
+            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.png")
+        )
+    else:
+        print(f"  ⚠ Skipping TP violin plot: insufficient samples ({len(tp_shap_values)} < {MIN_SAMPLES_FOR_VIOLIN})")
 
-    plot_shap_decision(
-        expected_value, tp_shap_values, feature_names,
-        "True Positive",
-        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png")
-    )
+    if len(tp_shap_values) > 0:
+        plot_shap_decision(
+            expected_value, tp_shap_values, feature_names,
+            "True Positive",
+            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png")
+        )
 
     # True Negative plots
-    plot_shap_violin(
-        tn_shap_values, tn_features_norm, feature_names,
-        "True Negative",
-        os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tn.png")
-    )
+    if len(tn_shap_values) >= MIN_SAMPLES_FOR_VIOLIN:
+        plot_shap_violin(
+            tn_shap_values, tn_features_norm, feature_names,
+            "True Negative",
+            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tn.png")
+        )
+    else:
+        print(f"  ⚠ Skipping TN violin plot: insufficient samples ({len(tn_shap_values)} < {MIN_SAMPLES_FOR_VIOLIN})")
 
-    plot_shap_decision(
-        expected_value, tn_shap_values, feature_names,
-        "True Negative",
-        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.png")
-    )
+    if len(tn_shap_values) > 0:
+        plot_shap_decision(
+            expected_value, tn_shap_values, feature_names,
+            "True Negative",
+            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.png")
+        )
 
     # False Positive plots
-    plot_shap_violin(
-        fp_shap_values, fp_features_norm, feature_names,
-        "False Positive",
-        os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fp.png")
-    )
+    if len(fp_shap_values) >= MIN_SAMPLES_FOR_VIOLIN:
+        plot_shap_violin(
+            fp_shap_values, fp_features_norm, feature_names,
+            "False Positive",
+            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fp.png")
+        )
+    else:
+        print(f"  ⚠ Skipping FP violin plot: insufficient samples ({len(fp_shap_values)} < {MIN_SAMPLES_FOR_VIOLIN})")
 
-    plot_shap_decision(
-        expected_value, fp_shap_values, feature_names,
-        "False Positive",
-        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.png")
-    )
+    if len(fp_shap_values) > 0:
+        plot_shap_decision(
+            expected_value, fp_shap_values, feature_names,
+            "False Positive",
+            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.png")
+        )
 
     # False Negative plots
-    plot_shap_violin(
-        fn_shap_values, fn_features_norm, feature_names,
-        "False Negative",
-        os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.png")
-    )
+    if len(fn_shap_values) >= MIN_SAMPLES_FOR_VIOLIN:
+        plot_shap_violin(
+            fn_shap_values, fn_features_norm, feature_names,
+            "False Negative",
+            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.png")
+        )
+    else:
+        print(f"  ⚠ Skipping FN violin plot: insufficient samples ({len(fn_shap_values)} < {MIN_SAMPLES_FOR_VIOLIN})")
 
-    plot_shap_decision(
-        expected_value, fn_shap_values, feature_names,
-        "False Negative",
-        os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png")
-    )
+    if len(fn_shap_values) > 0:
+        plot_shap_decision(
+            expected_value, fn_shap_values, feature_names,
+            "False Negative",
+            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png")
+        )
 
 
 def _perform_shap_post_classification(shap_values_test, test_predictions, test_labels, verbose=True):

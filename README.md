@@ -19,7 +19,18 @@ QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ?
 Shapley Klassifizierung für ursprüngliche LabelPa
 
 
-Plot Fix
+!! Inlcude only best model in pipeline
+Fix Gradient 
+Mean to median
+Do Shapley deviation for single subjects, not runs. --> Decision plots Abweichungen
+Dann Top 10 Vergleich (SHAP und Feature values)
+
+Evtl. Modellvergleich 2 Modfelle, gleiche Prediciton ?
+Fokus halten auf einzelne Prediction.
+3 Analyse Teile genauer festlegen & beschreiben.
+!!
+
+
 Clustering Score checken
 Voting ?
 Post-Classification ?
@@ -30,10 +41,11 @@ Clustering for subsamples ?
 Shapley Klassifizierung für ursprüngliche LabelPa
 
 # Run: 
-Without Gradients
+Without Gradients --> Fertig nach Prag
+Fixed gradients
 
 # Machen
-Flowchart
+Flowchart, Gradient checken!
 
 # Schreiben
 Prüfungsordnung Masterarbeit 
