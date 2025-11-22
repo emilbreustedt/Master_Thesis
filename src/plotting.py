@@ -2041,20 +2041,20 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
 
         # Scatter plot: PC loading (x) vs absolute SHAP (y)
         scatter = ax2.scatter(pc_loading[top_indices],
-                            global_mean_shap_abs[top_indices],
+                            global_median_shap_abs[top_indices],
                             s=150, alpha=0.6, c=range(len(top_indices)),
                             cmap='viridis', edgecolors='black', linewidth=0.5)
 
         # Annotate top 5 features
         for i in range(min(5, len(top_indices))):
             ax2.annotate(top_feature_names[i],
-                        (pc_loading[top_indices[i]], global_mean_shap_abs[top_indices[i]]),
+                        (pc_loading[top_indices[i]], global_median_shap_abs[top_indices[i]]),
                         xytext=(5, 5), textcoords='offset points',
                         fontsize=8, alpha=0.7)
 
         ax2.axvline(x=0, color='gray', linestyle='--', linewidth=1, alpha=0.5)
         ax2.set_xlabel('PC Loading (Component Weight)', fontsize=10)
-        ax2.set_ylabel('Mean Absolute SHAP', fontsize=10)
+        ax2.set_ylabel('Median Absolute SHAP', fontsize=10)
         ax2.set_title(f'PC{pc_idx+1}: Loading vs SHAP Importance',
                      fontsize=12, fontweight='bold')
         ax2.grid(True, alpha=0.3)
@@ -2064,7 +2064,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         # === Plot 3: Signed SHAP distribution ===
         ax3 = fig.add_subplot(gs[pc_idx, 2])
 
-        signed_shap_vals = global_mean_shap_signed[top_indices]
+        signed_shap_vals = global_median_shap_signed[top_indices]
         colors_shap = ['#d62728' if v < 0 else '#2ca02c' for v in signed_shap_vals]
 
         bars3 = ax3.barh(range(len(top_indices)), signed_shap_vals,
@@ -2072,7 +2072,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
 
         ax3.set_yticks(range(len(top_indices)))
         ax3.set_yticklabels(top_feature_names, fontsize=9)
-        ax3.set_xlabel('Mean Signed SHAP\n(Across All Splits)', fontsize=10)
+        ax3.set_xlabel('Median Signed SHAP\n(Across All Splits)', fontsize=10)
         ax3.set_title(f'PC{pc_idx+1}: SHAP Direction', fontsize=12, fontweight='bold')
         ax3.axvline(x=0, color='black', linestyle='-', linewidth=0.8)
         ax3.grid(True, alpha=0.3, axis='x')
@@ -2115,9 +2115,9 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
     # Return analysis results
     return {
         'pc_profiles': pc_feature_profiles,
-        'mean_pc_loadings': mean_pc_loadings,
-        'mean_explained_var': mean_explained_var,
-        'global_mean_shap_signed': global_mean_shap_signed,
-        'global_mean_shap_abs': global_mean_shap_abs,
+        'median_pc_loadings': median_pc_loadings,
+        'median_explained_var': median_explained_var,
+        'global_median_shap_signed': global_median_shap_signed,
+        'global_median_shap_abs': global_median_shap_abs,
         'feature_names': feature_names
     }
