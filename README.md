@@ -19,7 +19,7 @@ QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ?
 Shapley Klassifizierung für ursprüngliche LabelPa
 
 
-Fix Gradient -- Done
+Fix Gradient -- Done ? MPI rechner ??
 Mean to median -- Done
 Inlcude only best model in pipeline -- Done
 
@@ -41,8 +41,12 @@ Clustering for subsamples ?
 Shapley Klassifizierung für ursprüngliche LabelPa
 
 # Run: 
-Without Gradients --> Fertig nach Prag
-Fixed gradients
+Optimize gradient (PC)
+no gradient
+analysis gradient
+
+
+
 
 # Machen
 Flowchart, Gradient checken!
