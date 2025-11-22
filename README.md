@@ -19,16 +19,16 @@ QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ?
 Shapley Klassifizierung für ursprüngliche LabelPa
 
 
-!! Inlcude only best model in pipeline
-Fix Gradient 
-Mean to median
+Fix Gradient -- Done
+Mean to median -- Done
+Inlcude only best model in pipeline -- Done
+
 Do Shapley deviation for single subjects, not runs. --> Decision plots Abweichungen
 Dann Top 10 Vergleich (SHAP und Feature values)
 
-Evtl. Modellvergleich 2 Modfelle, gleiche Prediciton ?
+Evtl. Modellvergleich 2 Modelle, gleiche Prediciton ?
 Fokus halten auf einzelne Prediction.
 3 Analyse Teile genauer festlegen & beschreiben.
-!!
 
 
 Clustering Score checken

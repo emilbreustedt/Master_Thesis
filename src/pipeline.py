@@ -25,6 +25,29 @@ from clustering import perform_clustering
 from pca import perform_pca_analysis
 
 
+def get_global_best_model_name(params_file):
+    """
+    Load best_model_params and return the model with highest median_test_auc.
+
+    Parameters:
+    -----------
+    params_file : str
+        Path to the JSON file with optimized model parameters
+
+    Returns:
+    --------
+    str : Name of the model with highest median test AUC across all splits
+    """
+    with open(params_file, 'r') as f:
+        all_params = json.load(f)
+
+    # Find model with highest median_test_auc
+    best_model_name = max(all_params.items(),
+                         key=lambda x: x[1]['median_test_auc'])[0]
+
+    return best_model_name
+
+
 def run_pipeline(
     data_dir='../data/SaVAD_data/bound_with-mci-qc',
     results_dir='../results',
@@ -78,6 +101,9 @@ def run_pipeline(
     with open(params_file, 'r') as f:
         all_params = json.load(f)
 
+    # Determine global best model for SHAP/clustering/PCA analysis
+    global_best_model_name = get_global_best_model_name(params_file)
+
     # Initialize result storage
     all_model_metrics = []
     all_lime_results = []
@@ -87,6 +113,7 @@ def run_pipeline(
 
     if verbose:
         print(f"Found {len(train_files)} splits to process")
+        print(f"Using global best model for SHAP/clustering/PCA: {global_best_model_name}")
         print("="*60)
 
     # Iterate through each train file with progress bar
@@ -133,11 +160,12 @@ def run_pipeline(
                 'split': split_name
             })
 
-        # Get best model for SHAP and clustering analysis
-        best_model = max(trained_models, key=lambda x: x['test_auc'])
-        
+        # Get global best model for SHAP, clustering, and PCA analysis
+        # (same model used across all splits for consistency)
+        best_model = next((m for m in trained_models if m['name'] == global_best_model_name), trained_models[0])
+
         if verbose:
-            tqdm.write(f"  Training complete. Best model: {best_model['name']} "
+            tqdm.write(f"  Training complete. Using global best model: {best_model['name']} "
                        f"(AUC={best_model['test_auc']:.4f}, Acc={best_model['test_accuracy']:.4f})")
         
         # Store feature column names in best_model for downstream use

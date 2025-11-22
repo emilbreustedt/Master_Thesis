@@ -455,7 +455,7 @@ def plot_global_lime_analysis(all_lime_results, save_path):
         all_lr_coefs.append(np.abs(coefs))
 
     all_lr_coefs = np.array(all_lr_coefs)
-    mean_lr_coefs = all_lr_coefs.mean(axis=0)
+    median_lr_coefs = np.median(all_lr_coefs, axis=0)
     std_lr_coefs = all_lr_coefs.std(axis=0)
 
     # Step 2: Aggregate LIME quality metrics
@@ -491,31 +491,31 @@ def plot_global_lime_analysis(all_lime_results, save_path):
                 tree_importance_by_model[model_name] = []
             tree_importance_by_model[model_name].append(tree['feature_importance'])
 
-    # Average across splits for each tree model
-    mean_tree_importance = {}
+    # Calculate median across splits for each tree model
+    median_tree_importance = {}
     for model_name, importances in tree_importance_by_model.items():
-        mean_tree_importance[model_name] = np.array(importances).mean(axis=0)
+        median_tree_importance[model_name] = np.median(np.array(importances), axis=0)
 
     # Step 5: Create visualization with 4 subplots
     fig = plt.figure(figsize=(18, 12))
     gs = fig.add_gridspec(2, 2, hspace=0.3, wspace=0.3)
 
-    # Plot 1: Top LR coefficients (mean across splits)
+    # Plot 1: Top LR coefficients (median across splits)
     ax1 = fig.add_subplot(gs[0, 0])
 
-    # Get top 15 features by mean absolute coefficient
-    top_lr_indices = np.argsort(mean_lr_coefs)[-15:][::-1]
+    # Get top 15 features by median absolute coefficient
+    top_lr_indices = np.argsort(median_lr_coefs)[-15:][::-1]
     top_lr_names = [feature_names[i] for i in top_lr_indices]
-    top_lr_means = mean_lr_coefs[top_lr_indices]
+    top_lr_medians = median_lr_coefs[top_lr_indices]
     top_lr_stds = std_lr_coefs[top_lr_indices]
 
     y_pos = np.arange(len(top_lr_names))
-    bars = ax1.barh(y_pos, top_lr_means, xerr=top_lr_stds,
+    bars = ax1.barh(y_pos, top_lr_medians, xerr=top_lr_stds,
                     color='steelblue', alpha=0.8, ecolor='black', capsize=3)
     ax1.set_yticks(y_pos)
     ax1.set_yticklabels(top_lr_names, fontsize=10)
-    ax1.set_xlabel('Mean Absolute Coefficient', fontsize=12)
-    ax1.set_title('Logistic Regression: Top 15 Feature Coefficients\n(Mean ± Std across splits)',
+    ax1.set_xlabel('Median Absolute Coefficient', fontsize=12)
+    ax1.set_title('Logistic Regression: Top 15 Feature Coefficients\n(Median ± Std across splits)',
                   fontsize=14, fontweight='bold')
     ax1.grid(axis='x', alpha=0.3)
     ax1.invert_yaxis()
@@ -523,19 +523,19 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     # Plot 2: Tree model feature importance comparison
     ax2 = fig.add_subplot(gs[0, 1])
 
-    # Get top 10 features by average importance across all tree models
-    all_tree_importances = np.array(list(mean_tree_importance.values()))
-    avg_importance = all_tree_importances.mean(axis=0)
-    top_tree_indices = np.argsort(avg_importance)[-10:][::-1]
+    # Get top 10 features by median importance across all tree models
+    all_tree_importances = np.array(list(median_tree_importance.values()))
+    median_importance = np.median(all_tree_importances, axis=0)
+    top_tree_indices = np.argsort(median_importance)[-10:][::-1]
     top_tree_names = [feature_names[i] for i in top_tree_indices]
 
     # Plot grouped bars for each tree model
-    n_models = len(mean_tree_importance)
+    n_models = len(median_tree_importance)
     width = 0.8 / n_models
     x_pos = np.arange(len(top_tree_names))
 
     colors = ['#3498db', '#e74c3c', '#2ecc71']
-    for i, (model_name, importances) in enumerate(mean_tree_importance.items()):
+    for i, (model_name, importances) in enumerate(median_tree_importance.items()):
         offset = (i - n_models/2 + 0.5) * width
         top_importances = importances[top_tree_indices]
         ax2.barh(x_pos + offset, top_importances, width,
@@ -544,7 +544,7 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     ax2.set_yticks(x_pos)
     ax2.set_yticklabels(top_tree_names, fontsize=10)
     ax2.set_xlabel('Feature Importance', fontsize=12)
-    ax2.set_title('Tree Models: Top 10 Feature Importances\n(Averaged across splits)',
+    ax2.set_title('Tree Models: Top 10 Feature Importances\n(Median across splits)',
                   fontsize=14, fontweight='bold')
     ax2.legend(loc='lower right', fontsize=9)
     ax2.grid(axis='x', alpha=0.3)
@@ -570,15 +570,15 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     # Plot 4: Runtime comparison across models
     ax4 = fig.add_subplot(gs[1, 1])
 
-    model_runtime = runtime_df.groupby('model')['time'].agg(['mean', 'std']).sort_values('mean')
+    model_runtime = runtime_df.groupby('model')['time'].agg(['median', 'std']).sort_values('median')
 
     y_pos = np.arange(len(model_runtime))
-    bars = ax4.barh(y_pos, model_runtime['mean'], xerr=model_runtime['std'],
+    bars = ax4.barh(y_pos, model_runtime['median'], xerr=model_runtime['std'],
                     color='coral', alpha=0.8, ecolor='black', capsize=3)
     ax4.set_yticks(y_pos)
     ax4.set_yticklabels(model_runtime.index, fontsize=10)
     ax4.set_xlabel('Runtime (seconds)', fontsize=12)
-    ax4.set_title('LIME Explanation Runtime by Model\n(Mean ± Std across splits)',
+    ax4.set_title('LIME Explanation Runtime by Model\n(Median ± Std across splits)',
                   fontsize=14, fontweight='bold')
     ax4.grid(axis='x', alpha=0.3)
     ax4.invert_yaxis()
@@ -588,8 +588,8 @@ def plot_global_lime_analysis(all_lime_results, save_path):
         f'Global LIME Analysis Summary:\n'
         f'Total Splits: {len(all_lime_results)}\n'
         f'Models Analyzed: {len(runtime_df["model"].unique())}\n'
-        f'Mean LIME Quality: {lime_quality_df["class_diff"].mean():.4f}\n'
-        f'Mean Runtime: {runtime_df["time"].mean():.2f}s'
+        f'Median LIME Quality: {lime_quality_df["class_diff"].median():.4f}\n'
+        f'Median Runtime: {runtime_df["time"].median():.2f}s'
     )
 
     fig.text(0.02, 0.02, summary_text, fontsize=10,
@@ -600,13 +600,13 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     plt.close()
 
     print(f"✓ Global LIME analysis plot saved to {save_path}")
-    print(f"  Mean LIME quality (class diff): {lime_quality_df['class_diff'].mean():.4f}")
-    print(f"  Mean runtime: {runtime_df['time'].mean():.2f}s")
+    print(f"  Median LIME quality (class diff): {lime_quality_df['class_diff'].median():.4f}")
+    print(f"  Median runtime: {runtime_df['time'].median():.2f}s")
 
     return {
         'lime_quality_df': lime_quality_df,
         'runtime_df': runtime_df,
-        'mean_lr_coefs': mean_lr_coefs,
+        'median_lr_coefs': median_lr_coefs,
         'feature_names': feature_names
     }
 
@@ -653,12 +653,12 @@ def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top
     # Convert to numpy array (splits x features)
     all_mean_shap = np.array(all_mean_shap)
 
-    # Calculate overall mean and std across all splits for each feature
-    overall_mean = all_mean_shap.mean(axis=0)
+    # Calculate overall median and std across all splits for each feature
+    overall_median = np.median(all_mean_shap, axis=0)
     overall_std = all_mean_shap.std(axis=0)
 
-    # Get top N features by mean importance
-    top_feature_indices = np.argsort(overall_mean)[-n_top_features:][::-1]
+    # Get top N features by median importance
+    top_feature_indices = np.argsort(overall_median)[-n_top_features:][::-1]
     top_feature_names = [feature_names[i] for i in top_feature_indices]
 
     # Create figure with 3 subplots
@@ -687,40 +687,40 @@ def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top
     ax1.set_xticklabels([splits[i] for i in range(0, n_splits, tick_step)],
                          rotation=45, ha='right', fontsize=9)
 
-    # Plot 2: Heatmap of coefficient of variation (CV = std/mean) for top features
+    # Plot 2: Heatmap of coefficient of variation (CV = std/median) for top features
     ax2 = axes[1]
 
-    # Calculate coefficient of variation for each feature
+    # Calculate coefficient of variation for each feature using median
     cv_matrix = np.zeros((n_top_features,))
     for i, feat_idx in enumerate(top_feature_indices):
-        mean_val = all_mean_shap[:, feat_idx].mean()
+        median_val = np.median(all_mean_shap[:, feat_idx])
         std_val = all_mean_shap[:, feat_idx].std()
-        cv_matrix[i] = (std_val / mean_val) if mean_val > 0 else 0
+        cv_matrix[i] = (std_val / median_val) if median_val > 0 else 0
 
     # Create a bar plot for CV
     y_pos = np.arange(n_top_features)
     bars = ax2.barh(y_pos, cv_matrix, color='steelblue', alpha=0.7)
     ax2.set_yticks(y_pos)
     ax2.set_yticklabels(top_feature_names, fontsize=10)
-    ax2.set_xlabel('Coefficient of Variation (Std/Mean)', fontsize=12)
+    ax2.set_xlabel('Coefficient of Variation (Std/Median)', fontsize=12)
     ax2.set_title(f'SHAP Value Variability Across Splits\n(Higher = More Variable)',
                   fontsize=14, fontweight='bold')
     ax2.grid(axis='x', alpha=0.3)
     ax2.invert_yaxis()
 
-    # Plot 3: Mean ± Std for top features
+    # Plot 3: Median ± Std for top features
     ax3 = axes[2]
 
-    top_means = overall_mean[top_feature_indices]
+    top_medians = overall_median[top_feature_indices]
     top_stds = overall_std[top_feature_indices]
 
     y_pos = np.arange(n_top_features)
-    ax3.barh(y_pos, top_means, xerr=top_stds, color='darkorange', alpha=0.7,
+    ax3.barh(y_pos, top_medians, xerr=top_stds, color='darkorange', alpha=0.7,
              ecolor='black', capsize=5)
     ax3.set_yticks(y_pos)
     ax3.set_yticklabels(top_feature_names, fontsize=10)
-    ax3.set_xlabel('Mean Absolute SHAP Value', fontsize=12)
-    ax3.set_title(f'Mean ± Std of SHAP Values Across All Splits\n(Top {n_top_features} Features)',
+    ax3.set_xlabel('Median Absolute SHAP Value', fontsize=12)
+    ax3.set_title(f'Median ± Std of SHAP Values Across All Splits\n(Top {n_top_features} Features)',
                   fontsize=14, fontweight='bold')
     ax3.grid(axis='x', alpha=0.3)
     ax3.invert_yaxis()
@@ -857,20 +857,20 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     # Convert to array (n_splits x n_features)
     split_mean_shap = np.array(split_mean_shap)
 
-    # Step 2: Calculate global mean SHAP values across all splits
-    global_mean_shap = split_mean_shap.mean(axis=0)
+    # Step 2: Calculate global median SHAP values across all splits
+    global_median_shap = np.median(split_mean_shap, axis=0)
 
     # Step 3: Calculate deviation metrics for each split
     deviations = []
     for i, info in enumerate(split_info):
         # Calculate different deviation metrics
-        # 1. Mean absolute deviation from global mean
-        mad = np.abs(split_mean_shap[i] - global_mean_shap).mean()
+        # 1. Mean absolute deviation from global median
+        mad = np.abs(split_mean_shap[i] - global_median_shap).mean()
 
         # 2. Root mean squared deviation
-        rmsd = np.sqrt(((split_mean_shap[i] - global_mean_shap) ** 2).mean())
+        rmsd = np.sqrt(((split_mean_shap[i] - global_median_shap) ** 2).mean())
 
-        cv = np.abs((split_mean_shap[i] - global_mean_shap) / (global_mean_shap + 1e-10)).mean()
+        cv = np.abs((split_mean_shap[i] - global_median_shap) / (global_median_shap + 1e-10)).mean()
 
         deviations.append({
             'split': info['split'],
@@ -1021,8 +1021,11 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
 
 def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path):
     """
-    Plot clustering performance scores with overlaid model performance for comparison.
-    Shows how different models perform alongside clustering quality metrics.
+    Plot clustering performance scores for the global best model.
+    Shows positive vs negative sample clustering and distribution across splits.
+
+    Note: Since all splits now use the same global best model, this plot focuses
+    on clustering quality rather than model comparison.
 
     Parameters:
     -----------
@@ -1030,8 +1033,7 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path)
         DataFrame containing clustering scores with columns:
         'split', 'model', 'score_positive', 'score_negative', 'score_combined'
     metrics_df : pd.DataFrame
-        DataFrame containing model metrics with columns:
-        'split', 'model_name', 'test_auc', 'test_accuracy'
+        DataFrame containing model metrics (not used in current version)
     save_path : str
         Full path to save the figure
     """
@@ -1042,102 +1044,101 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path)
         print("Warning: No valid clustering data available")
         return
 
-    # Create figure with multiple subplots
-    fig, axes = plt.subplots(2, 2, figsize=(18, 12))
+    # Create figure with 2 subplots (horizontal layout)
+    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
 
-    # Plot 1: Clustering scores by model
-    ax1 = axes[0, 0]
-    models_in_clustering = clustering_df_clean['model'].unique()
-    model_clustering_data = clustering_df_clean.groupby('model')[['score_positive', 'score_negative', 'score_combined']].mean()
+    # Plot 1: Positive vs Negative Sample Clustering Comparison
+    ax1 = axes[0]
 
-    x_pos = np.arange(len(model_clustering_data))
-    width = 0.25
+    # Prepare data for box plots
+    clustering_data = pd.DataFrame({
+        'Positive Samples': clustering_df_clean['score_positive'],
+        'Negative Samples': clustering_df_clean['score_negative'],
+        'Combined': clustering_df_clean['score_combined']
+    })
 
-    ax1.bar(x_pos - width, model_clustering_data['score_positive'], width, label='Positive Samples', alpha=0.8, color='#2ecc71')
-    ax1.bar(x_pos, model_clustering_data['score_negative'], width, label='Negative Samples', alpha=0.8, color='#e74c3c')
-    ax1.bar(x_pos + width, model_clustering_data['score_combined'], width, label='Combined', alpha=0.8, color='#3498db')
+    # Create box plots
+    bp = ax1.boxplot([clustering_data['Positive Samples'].dropna(),
+                       clustering_data['Negative Samples'].dropna(),
+                       clustering_data['Combined'].dropna()],
+                      labels=['Positive Samples', 'Negative Samples', 'Combined'],
+                      patch_artist=True,
+                      widths=0.6)
+
+    # Color the boxes
+    colors = ['#2ecc71', '#e74c3c', '#3498db']
+    for patch, color in zip(bp['boxes'], colors):
+        patch.set_facecolor(color)
+        patch.set_alpha(0.7)
+
+    # Add median value annotations
+    medians = [np.median(clustering_data['Positive Samples'].dropna()),
+               np.median(clustering_data['Negative Samples'].dropna()),
+               np.median(clustering_data['Combined'].dropna())]
+
+    for i, median in enumerate(medians):
+        ax1.text(i + 1, median, f'{median:.3f}',
+                ha='center', va='bottom', fontweight='bold', fontsize=10)
 
     ax1.set_ylabel('Clustering Score', fontsize=12)
-    ax1.set_title('Average Clustering Scores by Model', fontsize=14, fontweight='bold')
-    ax1.set_xticks(x_pos)
-    ax1.set_xticklabels(model_clustering_data.index, rotation=45, ha='right')
-    ax1.legend()
+    ax1.set_title('Clustering Quality: Positive vs Negative Samples\n(All Splits)',
+                  fontsize=14, fontweight='bold')
     ax1.grid(True, alpha=0.3, axis='y')
-    ax1.set_ylim(0, 1)
+    ax1.set_ylim(0.65, 0.90)
 
-    # Plot 2: Clustering vs Test AUC for each model
-    ax2 = axes[0, 1]
-    model_comparison = []
+    # Add summary statistics text box
+    stats_text = (
+        f"Positive: {medians[0]:.3f} ± {clustering_data['Positive Samples'].std():.3f}\n"
+        f"Negative: {medians[1]:.3f} ± {clustering_data['Negative Samples'].std():.3f}\n"
+        f"Combined: {medians[2]:.3f} ± {clustering_data['Combined'].std():.3f}"
+    )
+    ax1.text(0.02, 0.98, stats_text, transform=ax1.transAxes,
+            fontsize=10, verticalalignment='top',
+            bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
 
-    for model_name in models_in_clustering:
-        clustering_score = clustering_df_clean[clustering_df_clean['model'] == model_name]['score_combined'].mean()
-        # Get matching model from metrics_df (handle naming differences)
-        metric_matches = metrics_df[metrics_df['model_name'] == model_name]
-        if len(metric_matches) > 0:
-            test_auc = metric_matches['test_auc'].mean()
-            model_comparison.append({'model': model_name, 'clustering': clustering_score, 'test_auc': test_auc})
+    # Plot 2: Clustering Score Distribution Across Splits
+    ax2 = axes[1]
 
-    if len(model_comparison) > 0:
-        comparison_df = pd.DataFrame(model_comparison)
-        scatter = ax2.scatter(comparison_df['clustering'], comparison_df['test_auc'],
-                             s=200, alpha=0.6, c=range(len(comparison_df)), cmap='viridis')
+    # Histogram of combined scores
+    n, bins, patches = ax2.hist(clustering_df_clean['score_combined'],
+                                 bins=20, alpha=0.7, color='#3498db',
+                                 edgecolor='black', linewidth=1.2)
 
-        for idx, row in comparison_df.iterrows():
-            ax2.annotate(row['model'], (row['clustering'], row['test_auc']),
-                        xytext=(5, 5), textcoords='offset points', fontsize=9)
+    # Add vertical line for median
+    median_combined = np.median(clustering_df_clean['score_combined'])
+    ax2.axvline(median_combined, color='red', linestyle='--', linewidth=2,
+               label=f'Median: {median_combined:.3f}')
 
-        ax2.set_xlabel('Clustering Score', fontsize=12)
-        ax2.set_ylabel('Test AUC', fontsize=12)
-        ax2.set_title('Clustering Score vs Model Test AUC', fontsize=14, fontweight='bold')
-        ax2.grid(True, alpha=0.3)
-        ax2.set_xlim(0.74, 0.82)
+    # Add vertical line for mean
+    mean_combined = clustering_df_clean['score_combined'].mean()
+    ax2.axvline(mean_combined, color='orange', linestyle='--', linewidth=2,
+               label=f'Mean: {mean_combined:.3f}')
 
-    # Plot 3: Clustering score distribution across splits
-    ax3 = axes[1, 0]
-    clustering_df_clean.boxplot(column='score_combined', by='model', ax=ax3, rot=45)
-    ax3.set_title('Distribution of Clustering Scores Across Splits by Model', fontsize=14, fontweight='bold')
-    ax3.set_xlabel('Model', fontsize=12)
-    ax3.set_ylabel('Clustering Score', fontsize=12)
-    plt.suptitle('')  # Remove automatic title
+    ax2.set_xlabel('Combined Clustering Score', fontsize=12)
+    ax2.set_ylabel('Number of Splits', fontsize=12)
+    ax2.set_title('Distribution of Clustering Scores Across Splits',
+                  fontsize=14, fontweight='bold')
+    ax2.legend(fontsize=10)
+    ax2.grid(True, alpha=0.3, axis='y')
 
-    # Plot 4: Model Test AUC distribution and clustering scores side by side
-    ax4 = axes[1, 1]
-
-    # Prepare data for comparison
-    comparison_data = []
-    for model_name in models_in_clustering:
-        clustering_score = clustering_df_clean[clustering_df_clean['model'] == model_name]['score_combined'].mean()
-        metric_matches = metrics_df[metrics_df['model_name'] == model_name]
-        if len(metric_matches) > 0:
-            test_auc = metric_matches['test_auc'].mean()
-            comparison_data.append({'model': model_name, 'Clustering': clustering_score, 'Test AUC': test_auc})
-
-    if len(comparison_data) > 0:
-        comp_df = pd.DataFrame(comparison_data).set_index('model')
-
-        x_pos = np.arange(len(comp_df))
-        width = 0.35
-
-        # Normalize both metrics to 0-1 range for visual comparison
-        clustering_norm = (comp_df['Clustering'] - comp_df['Clustering'].min()) / (comp_df['Clustering'].max() - comp_df['Clustering'].min())
-        auc_norm = (comp_df['Test AUC'] - comp_df['Test AUC'].min()) / (comp_df['Test AUC'].max() - comp_df['Test AUC'].min())
-
-        ax4.bar(x_pos - width/2, clustering_norm, width, label='Clustering Score (normalized)', alpha=0.8, color='#9b59b6')
-        ax4.bar(x_pos + width/2, auc_norm, width, label='Test AUC (normalized)', alpha=0.8, color='#f39c12')
-
-        ax4.set_ylabel('Normalized Score', fontsize=12)
-        ax4.set_title('Model Performance: Clustering vs Test AUC\n(Normalized for Comparison)', fontsize=14, fontweight='bold')
-        ax4.set_xticks(x_pos)
-        ax4.set_xticklabels(comp_df.index, rotation=45, ha='right')
-        ax4.legend()
-        ax4.grid(True, alpha=0.3, axis='y')
-        ax4.set_ylim(0, 1)
+    # Add statistics text box
+    stats_text2 = (
+        f"Total Splits: {len(clustering_df_clean)}\n"
+        f"Range: [{clustering_df_clean['score_combined'].min():.3f}, "
+        f"{clustering_df_clean['score_combined'].max():.3f}]\n"
+        f"Std Dev: {clustering_df_clean['score_combined'].std():.3f}"
+    )
+    ax2.text(0.02, 0.98, stats_text2, transform=ax2.transAxes,
+            fontsize=10, verticalalignment='top',
+            bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
 
     plt.tight_layout()
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
 
     print(f"✓ Clustering performance plot saved to {save_path}")
+    print(f"  Median clustering score: {median_combined:.4f}")
+    print(f"  Positive samples: {medians[0]:.4f}, Negative samples: {medians[1]:.4f}")
 
 
 # ============================================================================
@@ -1181,26 +1182,26 @@ def plot_pca_analysis_comparison(pca_results, save_path):
         all_explained_var.append(explained_var)
 
     all_explained_var = np.array(all_explained_var)
-    mean_var = all_explained_var.mean(axis=0)
+    median_var = np.median(all_explained_var, axis=0)
     std_var = all_explained_var.std(axis=0)
-    cumsum_mean = np.cumsum(mean_var)
+    cumsum_median = np.cumsum(median_var)
 
-    # Plot mean and std for individual components
-    components = np.arange(1, len(mean_var) + 1)
-    ax1.bar(components, mean_var, yerr=std_var, alpha=0.7,
+    # Plot median and std for individual components
+    components = np.arange(1, len(median_var) + 1)
+    ax1.bar(components, median_var, yerr=std_var, alpha=0.7,
             color='steelblue', ecolor='black', capsize=3, label='Individual Component')
 
     # Overlay cumulative variance line
     ax1_twin = ax1.twinx()
-    ax1_twin.plot(components, cumsum_mean, 'ro-', linewidth=2,
+    ax1_twin.plot(components, cumsum_median, 'ro-', linewidth=2,
                   markersize=6, label='Cumulative Variance')
     ax1_twin.axhline(0.95, color='green', linestyle='--', alpha=0.5,
                      linewidth=2, label='95% Threshold')
 
     ax1.set_xlabel('Principal Component', fontsize=12)
-    ax1.set_ylabel('Explained Variance (Mean ± Std)', fontsize=12, color='steelblue')
+    ax1.set_ylabel('Explained Variance (Median ± Std)', fontsize=12, color='steelblue')
     ax1_twin.set_ylabel('Cumulative Explained Variance', fontsize=12, color='red')
-    ax1.set_title('PCA Explained Variance Across Components\n(Averaged over all splits)',
+    ax1.set_title('PCA Explained Variance Across Components\n(Median over all splits)',
                   fontsize=14, fontweight='bold')
     ax1.tick_params(axis='y', labelcolor='steelblue')
     ax1_twin.tick_params(axis='y', labelcolor='red')
@@ -1303,16 +1304,16 @@ def plot_pca_analysis_comparison(pca_results, save_path):
         correlations.append(split_corr)
 
     correlations = np.array(correlations)
-    mean_corr = correlations.mean(axis=0)
+    median_corr = np.median(correlations, axis=0)
     std_corr = correlations.std(axis=0)
 
     # Create grouped bar plot
     x_pos = np.arange(len(pc_names))
-    bars = ax4.bar(x_pos, mean_corr, yerr=std_corr, alpha=0.8,
+    bars = ax4.bar(x_pos, median_corr, yerr=std_corr, alpha=0.8,
                    color='mediumpurple', ecolor='black', capsize=5)
 
     # Color by correlation strength
-    for i, (bar, corr_val) in enumerate(zip(bars, mean_corr)):
+    for i, (bar, corr_val) in enumerate(zip(bars, median_corr)):
         if corr_val > 0:
             bar.set_color(plt.cm.RdYlGn(0.5 + corr_val * 0.5))
         else:
@@ -1958,8 +1959,8 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         mean_shap_signed = result['shap_values_test'].mean(axis=0)
         all_mean_shap.append(mean_shap_signed)
 
-    # Average signed SHAP across all splits (n_features,)
-    global_mean_shap_signed = np.array(all_mean_shap).mean(axis=0)
+    # Calculate median signed SHAP across all splits (n_features,)
+    global_median_shap_signed = np.median(np.array(all_mean_shap), axis=0)
 
     # Also calculate mean absolute SHAP for ranking
     all_abs_shap = []
@@ -1967,9 +1968,9 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         mean_abs_shap = np.abs(result['shap_values_test']).mean(axis=0)
         all_abs_shap.append(mean_abs_shap)
 
-    global_mean_shap_abs = np.array(all_abs_shap).mean(axis=0)
+    global_median_shap_abs = np.median(np.array(all_abs_shap), axis=0)
 
-    # Step 2: Calculate mean PC loadings across all splits
+    # Step 2: Calculate median PC loadings across all splits
     print(f"Calculating mean PC loadings across {len(pca_results)} splits...")
 
     all_pc_loadings = []
@@ -1980,9 +1981,9 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         all_pc_loadings.append(pc_loadings[:n_components, :])
         all_explained_var.append(result['explained_variance'][:n_components])
 
-    # Average PC loadings across splits (n_components, n_features)
-    mean_pc_loadings = np.array(all_pc_loadings).mean(axis=0)
-    mean_explained_var = np.array(all_explained_var).mean(axis=0)
+    # Calculate median PC loadings across splits (n_components, n_features)
+    median_pc_loadings = np.median(np.array(all_pc_loadings), axis=0)
+    median_explained_var = np.median(np.array(all_explained_var), axis=0)
     std_explained_var = np.array(all_explained_var).std(axis=0)
 
     # Step 3: Create comprehensive visualization
@@ -1994,12 +1995,12 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
 
     for pc_idx in range(n_components):
         # Get PC loadings for this component
-        pc_loading = mean_pc_loadings[pc_idx, :]  # (n_features,)
+        pc_loading = median_pc_loadings[pc_idx, :]  # (n_features,)
 
         # Weight SHAP values by PC loadings to see which features are important
         # in this specific component
-        weighted_shap = global_mean_shap_signed * pc_loading
-        weighted_shap_abs = global_mean_shap_abs * np.abs(pc_loading)
+        weighted_shap = global_median_shap_signed * pc_loading
+        weighted_shap_abs = global_median_shap_abs * np.abs(pc_loading)
 
         # Find top features for this PC by weighted absolute SHAP
         top_indices = np.argsort(np.abs(weighted_shap_abs))[-n_top_features:][::-1]
@@ -2008,13 +2009,13 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         # Store profile
         pc_feature_profiles.append({
             'pc': pc_idx,
-            'explained_var': mean_explained_var[pc_idx],
+            'explained_var': median_explained_var[pc_idx],
             'top_features': top_feature_names,
             'top_indices': top_indices,
             'weighted_shap': weighted_shap[top_indices],
             'pc_loading': pc_loading[top_indices],
-            'mean_shap': global_mean_shap_signed[top_indices],
-            'abs_shap': global_mean_shap_abs[top_indices]
+            'median_shap': global_median_shap_signed[top_indices],
+            'abs_shap': global_median_shap_abs[top_indices]
         })
 
         # === Plot 1: Weighted SHAP values (signed) ===
@@ -2028,7 +2029,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         ax1.set_yticklabels(top_feature_names, fontsize=9)
         ax1.set_xlabel('Weighted Signed SHAP\n(SHAP × PC Loading)', fontsize=10)
         ax1.set_title(f'PC{pc_idx+1} Feature Profile\n'
-                     f'(Explains {mean_explained_var[pc_idx]:.1%} ± {std_explained_var[pc_idx]:.1%} variance)',
+                     f'(Explains {median_explained_var[pc_idx]:.1%} ± {std_explained_var[pc_idx]:.1%} variance)',
                      fontsize=12, fontweight='bold')
         ax1.axvline(x=0, color='black', linestyle='-', linewidth=0.8)
         ax1.grid(True, alpha=0.3, axis='x')
