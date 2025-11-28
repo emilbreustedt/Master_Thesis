@@ -21,9 +21,11 @@ Shapley Klassifizierung für ursprüngliche LabelPa
 
 Fix Gradient -- Done ? MPI rechner ??
 Mean to median -- Done
+
 Inlcude only best model in pipeline -- Done
 
 Do Shapley deviation for single subjects, not runs. --> Decision plots Abweichungen
+
 Dann Top 10 Vergleich (SHAP und Feature values)
 
 Evtl. Modellvergleich 2 Modelle, gleiche Prediciton ?
@@ -41,12 +43,7 @@ Clustering for subsamples ?
 Shapley Klassifizierung für ursprüngliche LabelPa
 
 # Run: 
-Optimize gradient (PC)
-no gradient
 analysis gradient
-
-
-
 
 # Machen
 Flowchart, Gradient checken!

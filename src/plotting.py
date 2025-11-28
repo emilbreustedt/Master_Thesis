@@ -862,6 +862,8 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
 
     # Step 3: Calculate deviation metrics for each split
     deviations = []
+    sample_deviations = []  # Store per-sample deviations for distribution plot
+
     for i, info in enumerate(split_info):
         # Calculate different deviation metrics
         # 1. Mean absolute deviation from global median
@@ -880,7 +882,14 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
             'cv': cv
         })
 
+        # Calculate per-sample deviation for distribution plot
+        result = all_shap_results[i]
+        abs_shap = np.abs(result['shap_values_test'])
+        sample_dev = np.abs(abs_shap - global_median_shap).mean(axis=1)
+        sample_deviations.extend(sample_dev)
+
     deviation_df = pd.DataFrame(deviations)
+    sample_deviations = np.array(sample_deviations)
 
     # Step 4: Merge with metrics to get AUC
     metrics_df_copy = metrics_df.copy()
@@ -905,7 +914,7 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     # Plot 1: Scatter plot - AUC vs MAD
     ax1 = fig.add_subplot(gs[0, 0])
     scatter1 = ax1.scatter(merged_df['test_auc'], merged_df['mad'],
-                          c=range(len(merged_df)), cmap='viridis',
+                          c='steelblue',
                           s=100, alpha=0.6, edgecolors='black', linewidth=0.5)
 
     # Add trend line
@@ -926,7 +935,7 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     # Plot 2: Scatter plot - AUC vs RMSD
     ax2 = fig.add_subplot(gs[0, 1])
     scatter2 = ax2.scatter(merged_df['test_auc'], merged_df['rmsd'],
-                          c=range(len(merged_df)), cmap='viridis',
+                          c='steelblue',
                           s=100, alpha=0.6, edgecolors='black', linewidth=0.5)
 
     z2 = np.polyfit(merged_df['test_auc'], merged_df['rmsd'], 1)
@@ -956,36 +965,20 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     plt.suptitle('')  # Remove automatic title
     ax3.grid(True, alpha=0.3, axis='y')
 
-    # Plot 4: Model-wise comparison
+    # Plot 4: Distribution of per-sample deviations
     ax4 = fig.add_subplot(gs[1, 1])
 
-    model_summary = merged_df.groupby('model').agg({
-        'test_auc': 'mean',
-        'mad': 'mean'
-    }).reset_index()
+    # Create histogram/distribution plot
+    ax4.hist(sample_deviations, bins=50, alpha=0.7, color='steelblue', edgecolor='black')
+    ax4.axvline(np.mean(sample_deviations), color='red', linestyle='--', linewidth=2, label=f'Mean: {np.mean(sample_deviations):.4f}')
+    ax4.axvline(np.median(sample_deviations), color='orange', linestyle='--', linewidth=2, label=f'Median: {np.median(sample_deviations):.4f}')
 
-    x_pos = np.arange(len(model_summary))
-    ax4_twin = ax4.twinx()
-
-    bars1 = ax4.bar(x_pos - 0.2, model_summary['test_auc'], 0.4,
-                    label='Mean AUC', alpha=0.8, color='steelblue')
-    bars2 = ax4_twin.bar(x_pos + 0.2, model_summary['mad'], 0.4,
-                         label='Mean Deviation', alpha=0.8, color='coral')
-
-    ax4.set_xlabel('Model', fontsize=12)
-    ax4.set_ylabel('Mean Test AUC', fontsize=12, color='steelblue')
-    ax4_twin.set_ylabel('Mean Absolute Deviation', fontsize=12, color='coral')
-    ax4.set_title('Model Performance vs SHAP Deviation', fontsize=14, fontweight='bold')
-    ax4.set_xticks(x_pos)
-    ax4.set_xticklabels(model_summary['model'], rotation=45, ha='right')
-    ax4.tick_params(axis='y', labelcolor='steelblue')
-    ax4_twin.tick_params(axis='y', labelcolor='coral')
+    ax4.set_xlabel('Per-Sample Deviation from Global Median', fontsize=12)
+    ax4.set_ylabel('Frequency', fontsize=12)
+    ax4.set_title('Distribution of Sample-wise SHAP Deviations',
+                  fontsize=14, fontweight='bold')
     ax4.grid(True, alpha=0.3, axis='y')
-
-    # Combine legends
-    lines1, labels1 = ax4.get_legend_handles_labels()
-    lines2, labels2 = ax4_twin.get_legend_handles_labels()
-    ax4.legend(lines1 + lines2, labels1 + labels2, loc='upper right')
+    ax4.legend()
 
     # Add summary statistics as text
     summary_text = (
