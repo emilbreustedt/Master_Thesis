@@ -140,7 +140,7 @@ def perform_shap_analysis(
     plot_confusion_matrix(
         cm,
         'Confusion Matrix',
-        os.path.join(plots_dir, "performance", "CM_Gradient_Boost.png")
+        os.path.join(plots_dir, "performance", "CM_Gradient_Boost.pdf")
     )
 
     # Generate violin plot for test data
@@ -153,7 +153,7 @@ def perform_shap_analysis(
         scaled_test_data,
         feature_names,
         "SHAP Violin Plot - Test Data",
-        os.path.join(plots_dir, "local", "SHAP", "violin", "violin.png")
+        os.path.join(plots_dir, "local", "SHAP", "violin", "violin.pdf")
     )
 
     # SHAP Voting Analysis
@@ -193,7 +193,7 @@ def perform_shap_analysis(
     plot_confusion_matrices_comparison(
         cm,
         cm_votes,
-        os.path.join(plots_dir, "performance", "CMs_Voting.png")
+        os.path.join(plots_dir, "performance", "CMs_Voting.pdf")
     )
 
     # Plot voting performance
@@ -201,7 +201,7 @@ def perform_shap_analysis(
         thetas,
         accs,
         aucs,
-        os.path.join(plots_dir, "performance", "Voting_Performance.png")
+        os.path.join(plots_dir, "performance", "Voting_Performance.pdf")
     )
 
     # Generate SHAP detail plots for confusion matrix quadrants
@@ -277,7 +277,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
         plot_shap_violin(
             tp_shap_values, tp_features_norm, feature_names,
             "True Positive",
-            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.png")
+            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.pdf")
         )
     else:
         print(f"  ⚠ Skipping TP violin plot: insufficient samples ({len(tp_shap_values)} < {MIN_SAMPLES_FOR_VIOLIN})")
@@ -286,7 +286,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
         plot_shap_decision(
             expected_value, tp_shap_values, feature_names,
             "True Positive",
-            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.png")
+            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tp.pdf")
         )
 
     # True Negative plots
@@ -294,7 +294,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
         plot_shap_violin(
             tn_shap_values, tn_features_norm, feature_names,
             "True Negative",
-            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tn.png")
+            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tn.pdf")
         )
     else:
         print(f"  ⚠ Skipping TN violin plot: insufficient samples ({len(tn_shap_values)} < {MIN_SAMPLES_FOR_VIOLIN})")
@@ -303,7 +303,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
         plot_shap_decision(
             expected_value, tn_shap_values, feature_names,
             "True Negative",
-            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.png")
+            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_tn.pdf")
         )
 
     # False Positive plots
@@ -311,7 +311,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
         plot_shap_violin(
             fp_shap_values, fp_features_norm, feature_names,
             "False Positive",
-            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fp.png")
+            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fp.pdf")
         )
     else:
         print(f"  ⚠ Skipping FP violin plot: insufficient samples ({len(fp_shap_values)} < {MIN_SAMPLES_FOR_VIOLIN})")
@@ -320,7 +320,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
         plot_shap_decision(
             expected_value, fp_shap_values, feature_names,
             "False Positive",
-            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.png")
+            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fp.pdf")
         )
 
     # False Negative plots
@@ -328,7 +328,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
         plot_shap_violin(
             fn_shap_values, fn_features_norm, feature_names,
             "False Negative",
-            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.png")
+            os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.pdf")
         )
     else:
         print(f"  ⚠ Skipping FN violin plot: insufficient samples ({len(fn_shap_values)} < {MIN_SAMPLES_FOR_VIOLIN})")
@@ -337,7 +337,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
         plot_shap_decision(
             expected_value, fn_shap_values, feature_names,
             "False Negative",
-            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.png")
+            os.path.join(plots_dir, "local", "SHAP", "decision", "decision_fn.pdf")
         )
 
 
@@ -384,7 +384,14 @@ def _perform_shap_post_classification(shap_values_test, test_predictions, test_l
     # ============================================================================
     # Post-Classification 1: TP vs FP (among positive predictions)
     # ============================================================================
-    if len(tp_shap_values) > 0 and len(fp_shap_values) > 0:
+    MIN_SAMPLES_PER_CLASS = 2
+    MIN_TOTAL_SAMPLES = 10
+
+    # Single comprehensive check before attempting post-classification
+    if (len(tp_shap_values) >= MIN_SAMPLES_PER_CLASS and
+        len(fp_shap_values) >= MIN_SAMPLES_PER_CLASS and
+        (len(tp_shap_values) + len(fp_shap_values)) >= MIN_TOTAL_SAMPLES):
+
         # Combine arrays and create labels (1 = TP, 0 = FP)
         X_positive = np.vstack([tp_shap_values, fp_shap_values])
         y_positive = np.concatenate([
@@ -392,13 +399,18 @@ def _perform_shap_post_classification(shap_values_test, test_predictions, test_l
             np.zeros(fp_shap_values.shape[0])
         ])
 
-        # Only perform split if we have enough samples
-        if len(X_positive) >= 10:  # Minimum samples for meaningful split
-            # Split into train and test sets (80-20 split)
-            X_train, X_test, y_train, y_test = train_test_split(
-                X_positive, y_positive, test_size=0.2, random_state=42, stratify=y_positive
-            )
+        # Check if stratification is possible (each class needs at least 2 samples)
+        class_counts = np.bincount(y_positive.astype(int))
+        can_stratify = np.all(class_counts >= 2)
 
+        # Split into train and test sets (80-20 split)
+        X_train, X_test, y_train, y_test = train_test_split(
+            X_positive, y_positive, test_size=0.2, random_state=42,
+            stratify=y_positive if can_stratify else None
+        )
+
+        # Final validation: ensure both classes exist in training set
+        if len(np.unique(y_train)) >= 2:
             # Scale SHAP values
             scaler_svm = RobustScaler()
             X_train_scaled = scaler_svm.fit_transform(X_train)
@@ -414,12 +426,18 @@ def _perform_shap_post_classification(shap_values_test, test_predictions, test_l
 
             # Calculate metrics
             accuracy = accuracy_score(y_test, y_pred)
-            auc = roc_auc_score(y_test, y_pred_proba)
+
+            # Calculate AUC (handle case where test set has only one class)
+            if len(np.unique(y_test)) >= 2:
+                auc = roc_auc_score(y_test, y_pred_proba)
+            else:
+                auc = None
+
             cm = confusion_matrix(y_test, y_pred)
 
             results['tp_vs_fp'] = {
                 'accuracy': float(accuracy),
-                'auc': float(auc),
+                'auc': float(auc) if auc is not None else None,
                 'confusion_matrix': cm.tolist(),
                 'n_samples_train': len(X_train),
                 'n_samples_test': len(X_test),
@@ -428,31 +446,36 @@ def _perform_shap_post_classification(shap_values_test, test_predictions, test_l
             }
 
             if verbose:
+                auc_str = f"{auc:.4f}" if auc is not None else "N/A"
                 print(f"\n  TP vs FP Classification:")
-                print(f"    Accuracy: {accuracy:.4f}, AUC: {auc:.4f}")
+                print(f"    Accuracy: {accuracy:.4f}, AUC: {auc_str}")
                 print(f"    Training samples: {len(X_train)} (TP: {int((y_train == 1).sum())}, FP: {int((y_train == 0).sum())})")
                 print(f"    Test samples: {len(X_test)} (TP: {int((y_test == 1).sum())}, FP: {int((y_test == 0).sum())})")
         else:
             results['tp_vs_fp'] = {
-                'error': 'Insufficient samples for classification',
+                'error': 'Insufficient class diversity in training set after split',
                 'n_tp': int(tp_shap_values.shape[0]),
                 'n_fp': int(fp_shap_values.shape[0])
             }
             if verbose:
-                print(f"\n  TP vs FP: Skipped (insufficient samples: {len(X_positive)})")
+                print(f"\n  TP vs FP: Skipped (only one class in training set after split)")
     else:
         results['tp_vs_fp'] = {
-            'error': 'Missing TP or FP samples',
+            'error': 'Insufficient samples for classification',
             'n_tp': int(tp_shap_values.shape[0]) if len(tp_shap_values) > 0 else 0,
             'n_fp': int(fp_shap_values.shape[0]) if len(fp_shap_values) > 0 else 0
         }
         if verbose:
-            print(f"\n  TP vs FP: Skipped (missing TP or FP samples)")
+            print(f"\n  TP vs FP: Skipped (need at least {MIN_SAMPLES_PER_CLASS} per class and {MIN_TOTAL_SAMPLES} total, got TP={len(tp_shap_values)}, FP={len(fp_shap_values)})")
 
     # ============================================================================
     # Post-Classification 2: TN vs FN (among negative predictions)
     # ============================================================================
-    if len(tn_shap_values) > 0 and len(fn_shap_values) > 0:
+    # Single comprehensive check before attempting post-classification
+    if (len(tn_shap_values) >= MIN_SAMPLES_PER_CLASS and
+        len(fn_shap_values) >= MIN_SAMPLES_PER_CLASS and
+        (len(tn_shap_values) + len(fn_shap_values)) >= MIN_TOTAL_SAMPLES):
+
         # Combine arrays and create labels (1 = TN, 0 = FN)
         X_negative = np.vstack([tn_shap_values, fn_shap_values])
         y_negative = np.concatenate([
@@ -460,13 +483,18 @@ def _perform_shap_post_classification(shap_values_test, test_predictions, test_l
             np.zeros(fn_shap_values.shape[0])
         ])
 
-        # Only perform split if we have enough samples
-        if len(X_negative) >= 10:
-            # Split into train and test sets (80-20 split)
-            X_train, X_test, y_train, y_test = train_test_split(
-                X_negative, y_negative, test_size=0.2, random_state=42, stratify=y_negative
-            )
+        # Check if stratification is possible (each class needs at least 2 samples)
+        class_counts = np.bincount(y_negative.astype(int))
+        can_stratify = np.all(class_counts >= 2)
 
+        # Split into train and test sets (80-20 split)
+        X_train, X_test, y_train, y_test = train_test_split(
+            X_negative, y_negative, test_size=0.2, random_state=42,
+            stratify=y_negative if can_stratify else None
+        )
+
+        # Final validation: ensure both classes exist in training set
+        if len(np.unique(y_train)) >= 2:
             # Scale SHAP values
             scaler_svm = RobustScaler()
             X_train_scaled = scaler_svm.fit_transform(X_train)
@@ -482,12 +510,18 @@ def _perform_shap_post_classification(shap_values_test, test_predictions, test_l
 
             # Calculate metrics
             accuracy = accuracy_score(y_test, y_pred)
-            auc = roc_auc_score(y_test, y_pred_proba)
+
+            # Calculate AUC (handle case where test set has only one class)
+            if len(np.unique(y_test)) >= 2:
+                auc = roc_auc_score(y_test, y_pred_proba)
+            else:
+                auc = None
+
             cm = confusion_matrix(y_test, y_pred)
 
             results['tn_vs_fn'] = {
                 'accuracy': float(accuracy),
-                'auc': float(auc),
+                'auc': float(auc) if auc is not None else None,
                 'confusion_matrix': cm.tolist(),
                 'n_samples_train': len(X_train),
                 'n_samples_test': len(X_test),
@@ -496,26 +530,27 @@ def _perform_shap_post_classification(shap_values_test, test_predictions, test_l
             }
 
             if verbose:
+                auc_str = f"{auc:.4f}" if auc is not None else "N/A"
                 print(f"\n  TN vs FN Classification:")
-                print(f"    Accuracy: {accuracy:.4f}, AUC: {auc:.4f}")
+                print(f"    Accuracy: {accuracy:.4f}, AUC: {auc_str}")
                 print(f"    Training samples: {len(X_train)} (TN: {int((y_train == 1).sum())}, FN: {int((y_train == 0).sum())})")
                 print(f"    Test samples: {len(X_test)} (TN: {int((y_test == 1).sum())}, FN: {int((y_test == 0).sum())})")
         else:
             results['tn_vs_fn'] = {
-                'error': 'Insufficient samples for classification',
+                'error': 'Insufficient class diversity in training set after split',
                 'n_tn': int(tn_shap_values.shape[0]),
                 'n_fn': int(fn_shap_values.shape[0])
             }
             if verbose:
-                print(f"\n  TN vs FN: Skipped (insufficient samples: {len(X_negative)})")
+                print(f"\n  TN vs FN: Skipped (only one class in training set after split)")
     else:
         results['tn_vs_fn'] = {
-            'error': 'Missing TN or FN samples',
+            'error': 'Insufficient samples for classification',
             'n_tn': int(tn_shap_values.shape[0]) if len(tn_shap_values) > 0 else 0,
             'n_fn': int(fn_shap_values.shape[0]) if len(fn_shap_values) > 0 else 0
         }
         if verbose:
-            print(f"\n  TN vs FN: Skipped (missing TN or FN samples)")
+            print(f"\n  TN vs FN: Skipped (need at least {MIN_SAMPLES_PER_CLASS} per class and {MIN_TOTAL_SAMPLES} total, got TN={len(tn_shap_values)}, FN={len(fn_shap_values)})")
 
     return results
 

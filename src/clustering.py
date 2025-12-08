@@ -268,7 +268,7 @@ def _perform_sample_clustering(
         [scores],  # List of score lists for each n_clusters
         min_n_shap,
         len(shap_data_train[0]),
-        os.path.join(plots_dir, "clusters", f"cluster_performance_{sample_type}.png")
+        os.path.join(plots_dir, "clusters", f"cluster_performance_{sample_type}.pdf")
     )
 
     best_shaps = train_features.columns[best_shap_idxs]
@@ -311,7 +311,7 @@ def _perform_sample_clustering(
     plot_cluster_frequency_pie(
         train_cluster_labels,
         f'Relative Frequencies of Clusters in Train ({label_name})',
-        os.path.join(plots_dir, "clusters", f"cluster_train_freq_{sample_type}.png")
+        os.path.join(plots_dir, "clusters", f"cluster_train_freq_{sample_type}.pdf")
     )
 
     # Plot nested CM pie chart for train (only if both CM groups have samples)
@@ -329,7 +329,7 @@ def _perform_sample_clustering(
             cm1_labels,
             cm2_labels,
             title=f"Distribution of {cm1_name} and {cm2_name} by Cluster in Train ({label_name})",
-            save_path=os.path.join(plots_dir, "clusters", f"nested_train_freq_{sample_type}.png"),
+            save_path=os.path.join(plots_dir, "clusters", f"nested_train_freq_{sample_type}.pdf"),
             group1_name=cm1_name,
             group2_name=cm2_name
         )
@@ -364,7 +364,7 @@ def _perform_sample_clustering(
     plot_cluster_frequency_pie(
         test_cluster_labels,
         f'Relative Frequencies of Clusters in Test ({label_name})',
-        os.path.join(plots_dir, "clusters", f"cluster_test_freq_{sample_type}.png")
+        os.path.join(plots_dir, "clusters", f"cluster_test_freq_{sample_type}.pdf")
     )
 
     # Plot nested CM pie chart for test (only if both CM groups have samples)
@@ -381,7 +381,7 @@ def _perform_sample_clustering(
             cm1_labels_test,
             cm2_labels_test,
             title=f"Distribution of {cm1_name} and {cm2_name} by Cluster in Test ({label_name})",
-            save_path=os.path.join(plots_dir, "clusters", f"nested_test_freq_{sample_type}.png"),
+            save_path=os.path.join(plots_dir, "clusters", f"nested_test_freq_{sample_type}.pdf"),
             group1_name=cm1_name,
             group2_name=cm2_name
         )

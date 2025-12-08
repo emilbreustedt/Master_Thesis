@@ -139,14 +139,14 @@ def perform_pca_analysis(
         feature_names=feature_names,
         n_components=n_components,
         n_top_features=n_top_features,
-        save_path=os.path.join(pca_plots_dir, "pca_shap_comparison.png")
+        save_path=os.path.join(pca_plots_dir, "pca_shap_comparison.pdf")
     )
 
     # Plot 2: Loadings comparison
     plot_pca_loadings_comparison(
         comparison_df=comparison_df,
         n_components=min(3, n_components),
-        save_path=os.path.join(pca_plots_dir, "pca_loadings_comparison.png")
+        save_path=os.path.join(pca_plots_dir, "pca_loadings_comparison.pdf")
     )
 
     # Plot 3: Signed PCA vs Shapley comparison
@@ -156,7 +156,7 @@ def perform_pca_analysis(
         feature_names=feature_names,
         n_components=n_components,
         n_top_features=n_top_features,
-        save_path=os.path.join(pca_plots_dir, "pca_shap_comparison_signed.png")
+        save_path=os.path.join(pca_plots_dir, "pca_shap_comparison_signed.pdf")
     )
 
     if verbose:

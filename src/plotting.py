@@ -68,7 +68,7 @@ def plot_confusion_matrices_comparison(cm_model, cm_voting, save_path):
     save_path : str
         Full path to save the figure
     """
-    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+    fig, axes = plt.subplots(2, 1, figsize=(10, 12))
 
     sns.heatmap(
         cm_model,
@@ -126,7 +126,6 @@ def plot_voting_performance(thetas, accs, aucs, save_path):
     plt.savefig(save_path, bbox_inches="tight")
     plt.close()
 
-
 def plot_shap_violin(shap_values, features, feature_names, title, save_path, max_display=10):
     """
     Create SHAP violin plot.
@@ -160,7 +159,7 @@ def plot_shap_violin(shap_values, features, feature_names, title, save_path, max
         show=False
     )
     plt.title(title)
-    plt.xlim(-4, 4)
+    plt.xlim(-.5, .5)
     plt.savefig(save_path, bbox_inches='tight')
     plt.close()
 
@@ -229,7 +228,7 @@ def plot_comparison_scatter(values1, values2, shap_values1, shap_values2,
     save_path : str
         Full path to save the figure
     """
-    fig, axs = plt.subplots(1, 2, figsize=(16, 6))
+    fig, axs = plt.subplots(2, 1, figsize=(10, 12))
 
     # Feature values plot
     axs[0].scatter(values1[:, best_shap_idxs][:, 0],
@@ -244,6 +243,7 @@ def plot_comparison_scatter(values1, values2, shap_values1, shap_values2,
     axs[0].set_xlabel(best_shaps[0])
     axs[0].set_ylabel(best_shaps[1])
     axs[0].grid(True, linestyle='--', alpha=0.6)
+    axs[0].legend()
 
     # SHAP values plot
     axs[1].scatter(shap_values1[:, best_shap_idxs][:, 0],
@@ -258,11 +258,9 @@ def plot_comparison_scatter(values1, values2, shap_values1, shap_values2,
     axs[1].set_xlabel(best_shaps[0])
     axs[1].set_ylabel(best_shaps[1])
     axs[1].grid(True, linestyle='--', alpha=0.6)
+    axs[1].legend()
 
-    # Legend
-    handles, labels_legend = axs[0].get_legend_handles_labels()
-    fig.legend(handles, labels_legend, loc='upper center', bbox_to_anchor=(0.5, 0), ncol=2)
-    fig.suptitle(title)
+    fig.suptitle(title, fontsize=14, fontweight='bold', y=0.995)
 
     plt.tight_layout()
     plt.savefig(save_path, bbox_inches='tight')
@@ -387,7 +385,7 @@ def plot_model_performance_boxplots(metrics_df, save_path,
         Reference accuracy value to plot as horizontal line (default: 0.846)
     """
     # Create box plots to show distribution of performance across splits
-    fig, axes = plt.subplots(1, 2, figsize=(18, 6))
+    fig, axes = plt.subplots(2, 1, figsize=(12, 12))
 
     # Box plot for Test AUC
     ax1 = axes[0]
@@ -427,6 +425,10 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     Visualizes feature importance consistency, LIME quality metrics, and runtime
     performance across different models and splits.
 
+    Creates two separate plots:
+    - global.pdf: LR coefficients and tree model feature importances
+    - lime.pdf: LIME quality metrics and runtime
+
     Parameters:
     -----------
     all_lime_results : list of dict
@@ -438,7 +440,7 @@ def plot_global_lime_analysis(all_lime_results, save_path):
         - 'runtime_metrics': List of runtime per model
         - 'split': split name
     save_path : str
-        Full path to save the figure
+        Full path to save the figure (will be used to derive global.pdf and lime.pdf)
     """
     if len(all_lime_results) == 0:
         print("Warning: No LIME results provided for global analysis plot")
@@ -496,12 +498,20 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     for model_name, importances in tree_importance_by_model.items():
         median_tree_importance[model_name] = np.median(np.array(importances), axis=0)
 
-    # Step 5: Create visualization with 4 subplots
-    fig = plt.figure(figsize=(18, 12))
-    gs = fig.add_gridspec(2, 2, hspace=0.3, wspace=0.3)
+    # Determine save paths for the two separate plots
+    import os
+    base_dir = os.path.dirname(save_path)
+    global_save_path = os.path.join(base_dir, 'global.pdf')
+    lime_save_path = os.path.join(base_dir, 'lime.pdf')
 
-    # Plot 1: Top LR coefficients (median across splits)
-    ax1 = fig.add_subplot(gs[0, 0])
+    # =========================================================================
+    # PLOT 1: Global Methods (LR Coefficients + Tree Feature Importance)
+    # =========================================================================
+    fig1 = plt.figure(figsize=(12, 12))
+    gs1 = fig1.add_gridspec(2, 1, hspace=0.3, wspace=0.3)
+
+    # Subplot 1: Top LR coefficients (median across splits)
+    ax1 = fig1.add_subplot(gs1[0, 0])
 
     # Get top 15 features by median absolute coefficient
     top_lr_indices = np.argsort(median_lr_coefs)[-15:][::-1]
@@ -520,8 +530,8 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     ax1.grid(axis='x', alpha=0.3)
     ax1.invert_yaxis()
 
-    # Plot 2: Tree model feature importance comparison
-    ax2 = fig.add_subplot(gs[0, 1])
+    # Subplot 2: Tree model feature importance comparison
+    ax2 = fig1.add_subplot(gs1[1, 0])
 
     # Get top 10 features by median importance across all tree models
     all_tree_importances = np.array(list(median_tree_importance.values()))
@@ -550,8 +560,18 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     ax2.grid(axis='x', alpha=0.3)
     ax2.invert_yaxis()
 
-    # Plot 3: LIME quality metrics (class difference) by model
-    ax3 = fig.add_subplot(gs[1, 0])
+    plt.savefig(global_save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+    print(f"✓ Global methods plot saved to {global_save_path}")
+
+    # =========================================================================
+    # PLOT 2: LIME-specific Analysis (Quality + Runtime)
+    # =========================================================================
+    fig2 = plt.figure(figsize=(12, 12))
+    gs2 = fig2.add_gridspec(2, 1, hspace=0.3, wspace=0.3)
+
+    # Subplot 1: LIME quality metrics (class difference) by model
+    ax3 = fig2.add_subplot(gs2[0, 0])
 
     model_order = lime_quality_df.groupby('model')['class_diff'].median().sort_values().index
     lime_quality_df['model'] = pd.Categorical(lime_quality_df['model'],
@@ -567,8 +587,8 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     ax3.axhline(y=0, color='green', linestyle='--', linewidth=2, alpha=0.5,
                 label='Perfect match')
 
-    # Plot 4: Runtime comparison across models
-    ax4 = fig.add_subplot(gs[1, 1])
+    # Subplot 2: Runtime comparison across models
+    ax4 = fig2.add_subplot(gs2[1, 0])
 
     model_runtime = runtime_df.groupby('model')['time'].agg(['median', 'std']).sort_values('median')
 
@@ -583,23 +603,10 @@ def plot_global_lime_analysis(all_lime_results, save_path):
     ax4.grid(axis='x', alpha=0.3)
     ax4.invert_yaxis()
 
-    # Add summary statistics
-    summary_text = (
-        f'Global LIME Analysis Summary:\n'
-        f'Total Splits: {len(all_lime_results)}\n'
-        f'Models Analyzed: {len(runtime_df["model"].unique())}\n'
-        f'Median LIME Quality: {lime_quality_df["class_diff"].median():.4f}\n'
-        f'Median Runtime: {runtime_df["time"].median():.2f}s'
-    )
-
-    fig.text(0.02, 0.02, summary_text, fontsize=10,
-             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.3),
-             verticalalignment='bottom', family='monospace')
-
-    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.savefig(lime_save_path, dpi=300, bbox_inches='tight')
     plt.close()
+    print(f"✓ LIME analysis plot saved to {lime_save_path}")
 
-    print(f"✓ Global LIME analysis plot saved to {save_path}")
     print(f"  Median LIME quality (class diff): {lime_quality_df['class_diff'].median():.4f}")
     print(f"  Median runtime: {runtime_df['time'].median():.2f}s")
 
@@ -661,8 +668,8 @@ def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top
     top_feature_indices = np.argsort(overall_median)[-n_top_features:][::-1]
     top_feature_names = [feature_names[i] for i in top_feature_indices]
 
-    # Create figure with 3 subplots
-    fig, axes = plt.subplots(3, 1, figsize=(16, 18))
+    # Create figure with 2 subplots
+    fig, axes = plt.subplots(2, 1, figsize=(12, 12))
 
     # Plot 1: Heatmap of mean absolute SHAP values (splits x top features)
     ax1 = axes[0]
@@ -687,29 +694,8 @@ def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top
     ax1.set_xticklabels([splits[i] for i in range(0, n_splits, tick_step)],
                          rotation=45, ha='right', fontsize=9)
 
-    # Plot 2: Heatmap of coefficient of variation (CV = std/median) for top features
-    ax2 = axes[1]
-
-    # Calculate coefficient of variation for each feature using median
-    cv_matrix = np.zeros((n_top_features,))
-    for i, feat_idx in enumerate(top_feature_indices):
-        median_val = np.median(all_mean_shap[:, feat_idx])
-        std_val = all_mean_shap[:, feat_idx].std()
-        cv_matrix[i] = (std_val / median_val) if median_val > 0 else 0
-
-    # Create a bar plot for CV
-    y_pos = np.arange(n_top_features)
-    bars = ax2.barh(y_pos, cv_matrix, color='steelblue', alpha=0.7)
-    ax2.set_yticks(y_pos)
-    ax2.set_yticklabels(top_feature_names, fontsize=10)
-    ax2.set_xlabel('Coefficient of Variation (Std/Median)', fontsize=12)
-    ax2.set_title(f'SHAP Value Variability Across Splits\n(Higher = More Variable)',
-                  fontsize=14, fontweight='bold')
-    ax2.grid(axis='x', alpha=0.3)
-    ax2.invert_yaxis()
-
-    # Plot 3: Median ± Std for top features
-    ax3 = axes[2]
+    # Plot 2: Median ± Std for top features
+    ax3 = axes[1]
 
     top_medians = overall_median[top_feature_indices]
     top_stds = overall_std[top_feature_indices]
@@ -725,14 +711,7 @@ def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top
     ax3.grid(axis='x', alpha=0.3)
     ax3.invert_yaxis()
 
-    # Add summary statistics text
-    fig.text(0.5, 0.02,
-             f'Total Splits: {len(all_shap_results)} | '
-             f'Models: {", ".join(sorted(set(models)))} | '
-             f'Total Features: {len(feature_names)}',
-             ha='center', fontsize=10, style='italic')
-
-    plt.tight_layout(rect=[0, 0.03, 1, 1])
+    plt.tight_layout()
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
 
@@ -908,8 +887,8 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
         return
 
     # Step 5: Create comprehensive visualization
-    fig = plt.figure(figsize=(18, 10))
-    gs = fig.add_gridspec(2, 2, hspace=0.3, wspace=0.3)
+    fig = plt.figure(figsize=(12, 20))
+    gs = fig.add_gridspec(4, 1, hspace=0.3, wspace=0.3)
 
     # Plot 1: Scatter plot - AUC vs MAD
     ax1 = fig.add_subplot(gs[0, 0])
@@ -933,7 +912,7 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     ax1.legend()
 
     # Plot 2: Scatter plot - AUC vs RMSD
-    ax2 = fig.add_subplot(gs[0, 1])
+    ax2 = fig.add_subplot(gs[1, 0])
     scatter2 = ax2.scatter(merged_df['test_auc'], merged_df['rmsd'],
                           c='steelblue',
                           s=100, alpha=0.6, edgecolors='black', linewidth=0.5)
@@ -951,7 +930,7 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     ax2.legend()
 
     # Plot 3: Distribution of deviations by AUC quartiles
-    ax3 = fig.add_subplot(gs[1, 0])
+    ax3 = fig.add_subplot(gs[2, 0])
 
     # Create AUC quartiles
     merged_df['auc_quartile'] = pd.qcut(merged_df['test_auc'], q=4,
@@ -966,7 +945,7 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     ax3.grid(True, alpha=0.3, axis='y')
 
     # Plot 4: Distribution of per-sample deviations
-    ax4 = fig.add_subplot(gs[1, 1])
+    ax4 = fig.add_subplot(gs[3, 0])
 
     # Create histogram/distribution plot
     ax4.hist(sample_deviations, bins=50, alpha=0.7, color='steelblue', edgecolor='black')
@@ -979,19 +958,6 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
                   fontsize=14, fontweight='bold')
     ax4.grid(True, alpha=0.3, axis='y')
     ax4.legend()
-
-    # Add summary statistics as text
-    summary_text = (
-        f'Overall Statistics:\n'
-        f'Mean AUC: {merged_df["test_auc"].mean():.4f} ± {merged_df["test_auc"].std():.4f}\n'
-        f'Mean Deviation: {merged_df["mad"].mean():.6f} ± {merged_df["mad"].std():.6f}\n'
-        f'Correlation (AUC vs MAD): {corr1:.3f}\n'
-        f'Total Splits: {len(merged_df)}'
-    )
-
-    fig.text(0.02, 0.02, summary_text, fontsize=10,
-             bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.3),
-             verticalalignment='bottom', family='monospace')
 
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
@@ -1037,8 +1003,8 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path)
         print("Warning: No valid clustering data available")
         return
 
-    # Create figure with 2 subplots (horizontal layout)
-    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+    # Create figure with 2 subplots (vertical layout)
+    fig, axes = plt.subplots(2, 1, figsize=(12, 12))
 
     # Plot 1: Positive vs Negative Sample Clustering Comparison
     ax1 = axes[0]
@@ -1079,16 +1045,6 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path)
     ax1.grid(True, alpha=0.3, axis='y')
     ax1.set_ylim(0.65, 0.90)
 
-    # Add summary statistics text box
-    stats_text = (
-        f"Positive: {medians[0]:.3f} ± {clustering_data['Positive Samples'].std():.3f}\n"
-        f"Negative: {medians[1]:.3f} ± {clustering_data['Negative Samples'].std():.3f}\n"
-        f"Combined: {medians[2]:.3f} ± {clustering_data['Combined'].std():.3f}"
-    )
-    ax1.text(0.02, 0.98, stats_text, transform=ax1.transAxes,
-            fontsize=10, verticalalignment='top',
-            bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
-
     # Plot 2: Clustering Score Distribution Across Splits
     ax2 = axes[1]
 
@@ -1113,17 +1069,6 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path)
                   fontsize=14, fontweight='bold')
     ax2.legend(fontsize=10)
     ax2.grid(True, alpha=0.3, axis='y')
-
-    # Add statistics text box
-    stats_text2 = (
-        f"Total Splits: {len(clustering_df_clean)}\n"
-        f"Range: [{clustering_df_clean['score_combined'].min():.3f}, "
-        f"{clustering_df_clean['score_combined'].max():.3f}]\n"
-        f"Std Dev: {clustering_df_clean['score_combined'].std():.3f}"
-    )
-    ax2.text(0.02, 0.98, stats_text2, transform=ax2.transAxes,
-            fontsize=10, verticalalignment='top',
-            bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
 
     plt.tight_layout()
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
@@ -1159,12 +1104,12 @@ def plot_pca_analysis_comparison(pca_results, save_path):
         print("Warning: No PCA results provided for comparison plot")
         return
 
-    # Create figure with 2x2 layout
-    fig = plt.figure(figsize=(18, 12))
-    gs = fig.add_gridspec(2, 2, hspace=0.3, wspace=0.3)
+    # Create figure with 3x1 layout
+    fig = plt.figure(figsize=(12, 15))
+    gs = fig.add_gridspec(3, 1, hspace=0.4, wspace=0.3)
 
     # ========================================================================
-    # Plot 1 (Top Left): Explained Variance Statistics (replacing line plot)
+    # Plot 1 (Top): Explained Variance Statistics (replacing line plot)
     # ========================================================================
     ax1 = fig.add_subplot(gs[0, 0])
 
@@ -1188,8 +1133,6 @@ def plot_pca_analysis_comparison(pca_results, save_path):
     ax1_twin = ax1.twinx()
     ax1_twin.plot(components, cumsum_median, 'ro-', linewidth=2,
                   markersize=6, label='Cumulative Variance')
-    ax1_twin.axhline(0.95, color='green', linestyle='--', alpha=0.5,
-                     linewidth=2, label='95% Threshold')
 
     ax1.set_xlabel('Principal Component', fontsize=12)
     ax1.set_ylabel('Explained Variance (Median ± Std)', fontsize=12, color='steelblue')
@@ -1207,9 +1150,9 @@ def plot_pca_analysis_comparison(pca_results, save_path):
     ax1.legend(lines1 + lines2, labels1 + labels2, loc='upper right', fontsize=10)
 
     # ========================================================================
-    # Plot 2 (Top Right): Feature ranking consistency (keep as is)
+    # Plot 2: Feature ranking consistency (keep as is)
     # ========================================================================
-    ax2 = fig.add_subplot(gs[0, 1])
+    ax2 = fig.add_subplot(gs[1, 0])
     feature_pc1_counts = {}
 
     for result in pca_results:
@@ -1236,10 +1179,10 @@ def plot_pca_analysis_comparison(pca_results, save_path):
     ax2.invert_yaxis()
 
     # ========================================================================
-    # Plot 3 (Bottom Left): Average SHAP importance per PC component
+    # Plot 3: Average SHAP importance per PC component
     # Shows which PCs capture features important for prediction
     # ========================================================================
-    ax3 = fig.add_subplot(gs[1, 0])
+    ax3 = fig.add_subplot(gs[2, 0])
 
     # Aggregate across all splits to get average feature importance per PC
     n_components = len(pca_results[0]['explained_variance'])
@@ -1278,49 +1221,6 @@ def plot_pca_analysis_comparison(pca_results, save_path):
     ax3.set_xticks(x_pos)
     ax3.set_xticklabels(pc_names)
     ax3.grid(True, alpha=0.3, axis='y')
-
-    # ========================================================================
-    # Plot 4 (Bottom Right): PCA-SHAP correlation heatmap
-    # Shows correlation between PC loadings and SHAP values across features
-    # ========================================================================
-    ax4 = fig.add_subplot(gs[1, 1])
-
-    # Calculate correlation between each PC loading and SHAP values
-    correlations = []
-    for result in pca_results:
-        comparison_df = result['comparison_df']
-        split_corr = []
-        for i in range(min(6, n_components)):
-            pc_col = f'PC{i+1}_Loading'
-            corr = comparison_df[pc_col].corr(comparison_df['Shapley'])
-            split_corr.append(corr)
-        correlations.append(split_corr)
-
-    correlations = np.array(correlations)
-    median_corr = np.median(correlations, axis=0)
-    std_corr = correlations.std(axis=0)
-
-    # Create grouped bar plot
-    x_pos = np.arange(len(pc_names))
-    bars = ax4.bar(x_pos, median_corr, yerr=std_corr, alpha=0.8,
-                   color='mediumpurple', ecolor='black', capsize=5)
-
-    # Color by correlation strength
-    for i, (bar, corr_val) in enumerate(zip(bars, median_corr)):
-        if corr_val > 0:
-            bar.set_color(plt.cm.RdYlGn(0.5 + corr_val * 0.5))
-        else:
-            bar.set_color(plt.cm.RdYlGn(0.5 + corr_val * 0.5))
-
-    ax4.axhline(0, color='black', linewidth=1, linestyle='-', alpha=0.3)
-    ax4.set_xlabel('Principal Component', fontsize=12)
-    ax4.set_ylabel('Correlation (PC Loading ↔ SHAP Importance)', fontsize=12)
-    ax4.set_title('PCA-SHAP Correlation by Component\n(Higher = PC explains variance in predictive features)',
-                  fontsize=14, fontweight='bold')
-    ax4.set_xticks(x_pos)
-    ax4.set_xticklabels(pc_names)
-    ax4.grid(True, alpha=0.3, axis='y')
-    ax4.set_ylim(-1, 1)
 
     plt.tight_layout()
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
@@ -1478,7 +1378,7 @@ def plot_pca_shap_comparison(
     feature_names,
     n_components=6,
     n_top_features=10,
-    save_path='pca_shap_comparison.png'
+    save_path='pca_shap_comparison.pdf'
 ):
     """
     Plot PCA loadings vs SHAP values for multiple principal components.
@@ -1500,8 +1400,8 @@ def plot_pca_shap_comparison(
     """
     import matplotlib.cm as cm
 
-    # Create subplots
-    fig, axes = plt.subplots(2, 3, figsize=(14, 10))
+    # Create subplots - vertical layout
+    fig, axes = plt.subplots(6, 1, figsize=(12, 24))
     axes = axes.flatten()
 
     # Get top features by absolute average Shapley importance
@@ -1552,7 +1452,7 @@ def plot_pca_shap_comparison_signed(
     feature_names,
     n_components=6,
     n_top_features=10,
-    save_path='pca_shap_comparison_signed.png'
+    save_path='pca_shap_comparison_signed.pdf'
 ):
     """
     Plot PCA loadings vs SHAP values with SIGNED values (preserving direction).
@@ -1585,8 +1485,8 @@ def plot_pca_shap_comparison_signed(
     """
     import matplotlib.cm as cm
 
-    # Create subplots
-    fig, axes = plt.subplots(2, 3, figsize=(14, 10))
+    # Create subplots - vertical layout
+    fig, axes = plt.subplots(6, 1, figsize=(12, 24))
     axes = axes.flatten()
 
     # Get top features by absolute average Shapley importance (for selection)
@@ -1641,7 +1541,7 @@ def plot_pca_shap_comparison_signed(
 def plot_pca_loadings_comparison(
     comparison_df,
     n_components=3,
-    save_path='pca_loadings_comparison.png'
+    save_path='pca_loadings_comparison.pdf'
 ):
     """
     Plot comparison of PCA loadings and Shapley importance.

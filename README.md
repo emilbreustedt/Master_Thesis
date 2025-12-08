@@ -18,38 +18,43 @@ Optional:
 QC finden ? --> Wo liegen Predictions für non-qc samples in dem classifier ? 
 Shapley Klassifizierung für ursprüngliche LabelPa
 
-
-Fix Gradient -- Done ? MPI rechner ??
-Mean to median -- Done
-
-Inlcude only best model in pipeline -- Done
-
 Do Shapley deviation for single subjects, not runs. --> Decision plots Abweichungen
-
 Dann Top 10 Vergleich (SHAP und Feature values)
 
 Evtl. Modellvergleich 2 Modelle, gleiche Prediciton ?
-Fokus halten auf einzelne Prediction.
-3 Analyse Teile genauer festlegen & beschreiben.
 
+Fokus halten auf einzelne Prediction.
 
 Clustering Score checken
-Voting ?
-Post-Classification ?
-
 
 Optional: 
 Clustering for subsamples ? 
 Shapley Klassifizierung für ursprüngliche LabelPa
 
+In plot_shap_violin() in plotting.py, can you change the x axis range ? Since I am working with probabilities, and right now the shapley value range is -4 to 4, which is way to large.
+Also can you add a normalization in plot_shap_violin() ? Because the features are differently scaled (different brain area sizes) but to compare them in the violin plot I need them to be normalized.  
+
+Sortierschlüssel.
+
 # Run: 
-analysis gradient
 
 # Machen
-Flowchart, Gradient checken!
+Flowchart,
 
 # Schreiben
-Prüfungsordnung Masterarbeit 
+3 Analyse Teile genauer festlegen & beschreiben.
+
+Cluster: 
+Clustering Score checken
 
 # Fragen
- Generalization ? 
+Generalization ? 
+Welche Decision Plots nutzen ? 
+91 runs ?
+
+
+Additional stuff:
+Lime ? 
+Comparison Plots ?
+CM
+Post-Classification

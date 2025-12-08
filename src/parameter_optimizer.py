@@ -225,7 +225,7 @@ def optimize_model_params(model_config, train_features, train_labels,
     search.fit(train_features, train_labels)
     train_time = time.time() - start_time
 
-    # Get best model based on median CV score instead of mean
+    # Get best model based on median CV score
     cv_results = pd.DataFrame(search.cv_results_)
 
     # Calculate median test score for each parameter combination
@@ -306,7 +306,7 @@ def save_best_params(all_results, model_configs, iteration_name, output_file='be
     config_map = {config['name']: config for config in model_configs}
 
     for model_name, results_list in all_results.items():
-        # Calculate median metrics instead of mean
+        # Calculate median metrics
         median_cv_auc = np.median([r['cv_auc'] for r in results_list])
         median_test_auc = np.median([r['test_auc'] for r in results_list])
         std_cv_auc = np.std([r['cv_auc'] for r in results_list])
@@ -350,33 +350,33 @@ def save_best_params(all_results, model_configs, iteration_name, output_file='be
                     'mode_frequency': count / len(values)
                 }
             else:
-                # Numerical: compute median instead of mean
+                # Numerical: compute mean
                 numeric_vals = [v for v in values if v is not None]
 
                 if len(numeric_vals) == 0:
                     averaged_params[param] = None
                     param_stats[param] = {
                         'type': 'numerical',
-                        'median': None,
+                        'mean': None,
                         'std': None,
                         'none_count': len(values)
                     }
                 else:
                     try:
                         numeric_vals = [float(v) for v in numeric_vals]
-                        median_val = np.median(numeric_vals)
+                        mean_val = np.mean(numeric_vals)
                         std_val = np.std(numeric_vals)
 
                         # Round if integer parameter
                         if param in INTEGER_PARAMS:
-                            median_val = int(round(median_val))
+                            mean_val = int(round(mean_val))
 
-                        averaged_params[param] = median_val
+                        averaged_params[param] = mean_val
 
                         # Store statistics
                         param_stats[param] = {
                             'type': 'numerical',
-                            'median': float(median_val),
+                            'median': float(mean_val),
                             'std': float(std_val),
                             'min': float(min(numeric_vals)),
                             'max': float(max(numeric_vals))
@@ -438,7 +438,7 @@ def save_best_params(all_results, model_configs, iteration_name, output_file='be
     with open(output_path, 'w') as f:
         json.dump(output_dict_serializable, f, indent=4)
 
-    print(f"\n✓ Aggregated parameters (using median) saved to {output_path}")
+    print(f"\n✓ Aggregated parameters saved to {output_path}")
     return output_dict
 
 

@@ -126,7 +126,7 @@ def perform_global_lime_analysis(
         plot_logistic_regression_coefficients(
             logistic_reg_coeff,
             train_features.columns,
-            os.path.join(plots_dir, "global", "LR_Coefficients.png"),
+            os.path.join(plots_dir, "global", "LR_Coefficients.pdf"),
             top_n=top_n
         )
 
@@ -157,7 +157,7 @@ def perform_global_lime_analysis(
         plot_tree_model_feature_importance(
             tree_models,
             train_features.columns,
-            os.path.join(plots_dir, "global", "TreeModels_FeatureImportance.png"),
+            os.path.join(plots_dir, "global", "TreeModels_FeatureImportance.pdf"),
             top_n=top_n
         )
 
@@ -224,18 +224,18 @@ def perform_global_lime_analysis(
         lime_data_explanations,
         trained_models,
         train_features.columns,
-        os.path.join(plots_dir, "local", "lime", "LIME_results_example.png"),
+        os.path.join(plots_dir, "local", "lime", "LIME_results_example.pdf"),
         top_n=top_n
     )
 
     plot_lime_runtime(
         lime_explanation_time,
-        os.path.join(plots_dir, "local", "lime", "LIME_runtime.png")
+        os.path.join(plots_dir, "local", "lime", "LIME_runtime.pdf")
     )
 
     plot_lime_quality_check(
         lime_metrics,
-        os.path.join(plots_dir, "local", "lime", "LIME_QC.png")
+        os.path.join(plots_dir, "local", "lime", "LIME_QC.pdf")
     )
 
     if verbose:
