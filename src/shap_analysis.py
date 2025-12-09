@@ -266,16 +266,10 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
     fp_values = scaled_test_data[fp_mask]
     fn_values = scaled_test_data[fn_mask]
 
-    # Normalize features for violin plots
-    tp_features_norm = (tp_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
-    tn_features_norm = (tn_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
-    fp_features_norm = (fp_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
-    fn_features_norm = (fn_values - scaled_test_data.min()) / (scaled_test_data.max() - scaled_test_data.min())
-
     # True Positive plots
     if len(tp_shap_values) >= MIN_SAMPLES_FOR_VIOLIN:
         plot_shap_violin(
-            tp_shap_values, tp_features_norm, feature_names,
+            tp_shap_values, tp_values, feature_names,
             "True Positive",
             os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tp.pdf")
         )
@@ -292,7 +286,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
     # True Negative plots
     if len(tn_shap_values) >= MIN_SAMPLES_FOR_VIOLIN:
         plot_shap_violin(
-            tn_shap_values, tn_features_norm, feature_names,
+            tn_shap_values, tn_values, feature_names,
             "True Negative",
             os.path.join(plots_dir, "local", "SHAP", "violin", "violin_tn.pdf")
         )
@@ -309,7 +303,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
     # False Positive plots
     if len(fp_shap_values) >= MIN_SAMPLES_FOR_VIOLIN:
         plot_shap_violin(
-            fp_shap_values, fp_features_norm, feature_names,
+            fp_shap_values, fp_values, feature_names,
             "False Positive",
             os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fp.pdf")
         )
@@ -326,7 +320,7 @@ def _generate_shap_detail_plots(expected_value, scaled_test_data, shap_values_te
     # False Negative plots
     if len(fn_shap_values) >= MIN_SAMPLES_FOR_VIOLIN:
         plot_shap_violin(
-            fn_shap_values, fn_features_norm, feature_names,
+            fn_shap_values, fn_values, feature_names,
             "False Negative",
             os.path.join(plots_dir, "local", "SHAP", "violin", "violin_fn.pdf")
         )

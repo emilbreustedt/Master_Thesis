@@ -126,7 +126,7 @@ def plot_voting_performance(thetas, accs, aucs, save_path):
     plt.savefig(save_path, bbox_inches="tight")
     plt.close()
 
-def plot_shap_violin(shap_values, features, feature_names, title, save_path, max_display=10):
+def plot_shap_violin(shap_values, features, feature_names, title, save_path, max_display=10, normalize=True):
     """
     Create SHAP violin plot.
 
@@ -135,7 +135,7 @@ def plot_shap_violin(shap_values, features, feature_names, title, save_path, max
     shap_values : array-like
         SHAP values
     features : array-like
-        Feature values (normalized)
+        Feature values
     feature_names : list
         Names of features
     title : str
@@ -144,15 +144,24 @@ def plot_shap_violin(shap_values, features, feature_names, title, save_path, max
         Full path to save the figure
     max_display : int
         Maximum number of features to display
+    normalize : bool, optional
+        If True, apply z-score normalization (mean=0, std=1) to make features
+        with different scales comparable. Default: True
     """
     # Defensive validation: check for minimum sample count
     if len(shap_values) < 2:
         print(f"Warning: Cannot create violin plot '{title}' with {len(shap_values)} sample(s). Minimum 2 required.")
         return
 
+    # Apply z-score normalization if requested
+    if normalize:
+        features_normalized = (features - features.mean(axis=0)) / (features.std(axis=0) + 1e-10)
+    else:
+        features_normalized = features
+
     shap.plots.violin(
         shap_values,
-        features=features,
+        features=features_normalized,
         max_display=max_display,
         feature_names=feature_names,
         plot_type="layered_violin",
