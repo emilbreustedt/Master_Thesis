@@ -15,7 +15,6 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
-from collections import Counter
 
 import shap
 from sklearn.metrics import (
@@ -216,6 +215,42 @@ def perform_shap_analysis(
 
     post_classification_results = _perform_shap_post_classification(
         shap_values_test, test_predictions, test_labels, verbose=verbose
+    )
+
+    # Generate comparison scatter plots for train and test sets
+    if verbose:
+        print("\nGenerating comparison scatter plots...")
+
+    # Train comparison: Positive vs Negative samples
+    train_positive_mask = train_labels == 1
+    train_negative_mask = train_labels == 0
+
+    plot_comparison_scatter(
+        values1=scaled_train_data[train_positive_mask],
+        values2=scaled_train_data[train_negative_mask],
+        shap_values1=shap_values_train[train_positive_mask],
+        shap_values2=shap_values_train[train_negative_mask],
+        feature_names=feature_names,
+        labels=['Positive (pMCI)', 'Negative (sMCI)'],
+        colors=['#d62728', '#1f77b4'],  # Red for positive, blue for negative
+        title='Train Set: Feature Values vs SHAP Values (Top 2 Features)',
+        save_path=os.path.join(plots_dir, "local", "SHAP", "comparison", "comparison_train.pdf")
+    )
+
+    # Test comparison: Positive vs Negative samples
+    test_positive_mask = test_labels == 1
+    test_negative_mask = test_labels == 0
+
+    plot_comparison_scatter(
+        values1=scaled_test_data[test_positive_mask],
+        values2=scaled_test_data[test_negative_mask],
+        shap_values1=shap_values_test[test_positive_mask],
+        shap_values2=shap_values_test[test_negative_mask],
+        feature_names=feature_names,
+        labels=['Positive (pMCI)', 'Negative (sMCI)'],
+        colors=['#d62728', '#1f77b4'],  # Red for positive, blue for negative
+        title='Test Set: Feature Values vs SHAP Values (Top 2 Features)',
+        save_path=os.path.join(plots_dir, "local", "SHAP", "comparison", "comparison_test.pdf")
     )
 
     if verbose:

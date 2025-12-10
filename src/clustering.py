@@ -18,7 +18,6 @@ import matplotlib.pyplot as plt
 import seaborn as sns
 from collections import Counter
 
-from sklearn.metrics import calinski_harabasz_score
 from sklearn.mixture import GaussianMixture
 
 from utils import (
@@ -208,7 +207,37 @@ def perform_clustering(
         verbose=verbose
     )
 
+    # ========================================
+    # 4. CALCULATE BIC SCORES PER SAMPLE GROUP
+    # ========================================
+    # Calculate BIC for positive samples (test set)
+    shap_values_test_positive = shap_values_test[test_labels]
+    if len(shap_values_test_positive) > best_n_clusters:
+        bic_positive = best_gmm.bic(shap_values_test_positive)
+    else:
+        bic_positive = np.nan
+        if verbose:
+            print(f"\nWarning: Not enough positive samples ({len(shap_values_test_positive)}) to calculate BIC")
+
+    # Calculate BIC for negative samples (test set)
+    shap_values_test_negative = shap_values_test[~test_labels]
+    if len(shap_values_test_negative) > best_n_clusters:
+        bic_negative = best_gmm.bic(shap_values_test_negative)
+    else:
+        bic_negative = np.nan
+        if verbose:
+            print(f"\nWarning: Not enough negative samples ({len(shap_values_test_negative)}) to calculate BIC")
+
+    # Calculate BIC for all test samples (combined)
+    bic_combined = best_gmm.bic(shap_values_test)
+
     if verbose:
+        print("\n" + "="*60)
+        print("BIC Scores (Lower is Better)")
+        print("="*60)
+        print(f"Positive samples: {bic_positive:.4f}")
+        print(f"Negative samples: {bic_negative:.4f}")
+        print(f"Combined samples: {bic_combined:.4f}")
         print("\n" + "="*60)
         print("Clustering Analysis Complete")
         print("="*60)
@@ -218,7 +247,10 @@ def perform_clustering(
         'best_gmm': best_gmm,
         'best_n_clusters': best_n_clusters,
         'clusters_train': clusters_train_all,
-        'clusters_test': clusters_test_all
+        'clusters_test': clusters_test_all,
+        'bic_positive': bic_positive,
+        'bic_negative': bic_negative,
+        'bic_combined': bic_combined
     }
 
 

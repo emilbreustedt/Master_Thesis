@@ -117,6 +117,7 @@ def run_pipeline(
     all_model_metrics = []
     all_lime_results = []
     all_clustering_scores = []
+    all_clustering_results = []  # Store actual cluster assignments
     all_shap_results = []
     all_pca_results = []
 
@@ -260,6 +261,17 @@ def run_pipeline(
             'split': split_name,
             'model': best_model['name'],
             'bic_score': clustering_result['best_score'],
+            'n_clusters': clustering_result['best_n_clusters'],
+            'score_positive': clustering_result['bic_positive'],
+            'score_negative': clustering_result['bic_negative'],
+            'score_combined': clustering_result['bic_combined']
+        })
+
+        # Store clustering results with cluster assignments
+        all_clustering_results.append({
+            'split': split_name,
+            'model': best_model['name'],
+            'clusters_test': clustering_result['clusters_test'],
             'n_clusters': clustering_result['best_n_clusters']
         })
 
@@ -293,6 +305,7 @@ def run_pipeline(
         all_model_metrics=all_model_metrics,
         all_lime_results=all_lime_results,
         all_clustering_scores=all_clustering_scores,
+        all_clustering_results=all_clustering_results,
         all_shap_results=all_shap_results,
         all_pca_results=all_pca_results,
         results_dir=results_dir,
@@ -303,6 +316,7 @@ def run_pipeline(
         'model_metrics': all_model_metrics,
         'lime_results': all_lime_results,
         'clustering_scores': all_clustering_scores,
+        'clustering_results': all_clustering_results,
         'shap_results': all_shap_results,
         'pca_results': all_pca_results
     }
@@ -312,6 +326,7 @@ def save_results(
     all_model_metrics,
     all_lime_results,
     all_clustering_scores,
+    all_clustering_results,
     all_shap_results,
     all_pca_results,
     results_dir='../results',
@@ -328,6 +343,8 @@ def save_results(
         List of global LIME analysis results
     all_clustering_scores : list
         List of clustering scores
+    all_clustering_results : list
+        List of clustering results with cluster assignments
     all_shap_results : list
         List of SHAP analysis results
     all_pca_results : list
@@ -369,7 +386,15 @@ def save_results(
         print(f"✓ Saved clustering scores to {clustering_path}")
         print(f"  Shape: {clustering_df.shape}")
 
-    # 4. Save SHAP results as pickle (contains arrays and complex data structures)
+    # 4. Save clustering results with cluster assignments as pickle
+    clustering_results_path = os.path.join(results_dir, 'all_clustering_results.pkl')
+    with open(clustering_results_path, 'wb') as f:
+        pickle.dump(all_clustering_results, f)
+    if verbose:
+        print(f"✓ Saved clustering results to {clustering_results_path}")
+        print(f"  Number of splits: {len(all_clustering_results)}")
+
+    # 5. Save SHAP results as pickle (contains arrays and complex data structures)
     shap_path = os.path.join(results_dir, 'all_shap_results.pkl')
     with open(shap_path, 'wb') as f:
         pickle.dump(all_shap_results, f)
@@ -377,7 +402,7 @@ def save_results(
         print(f"✓ Saved SHAP results to {shap_path}")
         print(f"  Number of splits: {len(all_shap_results)}")
 
-    # 5. Save PCA results as pickle (contains arrays and complex data structures)
+    # 6. Save PCA results as pickle (contains arrays and complex data structures)
     pca_path = os.path.join(results_dir, 'all_pca_results.pkl')
     with open(pca_path, 'wb') as f:
         pickle.dump(all_pca_results, f)
@@ -389,11 +414,12 @@ def save_results(
         print("\n" + "="*60)
         print("Summary of Saved Results:")
         print("="*60)
-        print(f"1. Model Metrics:      {len(all_model_metrics)} records")
-        print(f"2. Global LIME:        {len(all_lime_results)} splits")
-        print(f"3. Clustering Scores:  {len(all_clustering_scores)} records")
-        print(f"4. SHAP Results:       {len(all_shap_results)} splits")
-        print(f"5. PCA Results:        {len(all_pca_results)} splits")
+        print(f"1. Model Metrics:       {len(all_model_metrics)} records")
+        print(f"2. Global LIME:         {len(all_lime_results)} splits")
+        print(f"3. Clustering Scores:   {len(all_clustering_scores)} records")
+        print(f"4. Clustering Results:  {len(all_clustering_results)} splits")
+        print(f"5. SHAP Results:        {len(all_shap_results)} splits")
+        print(f"6. PCA Results:         {len(all_pca_results)} splits")
         print("="*60)
 
 
@@ -412,6 +438,7 @@ def load_results(results_dir='../results'):
         - 'model_metrics': DataFrame of model performance metrics
         - 'lime_results': List of global LIME analysis results
         - 'clustering_scores': DataFrame of clustering scores
+        - 'clustering_results': List of clustering results with cluster assignments
         - 'shap_results': List of SHAP analysis results
         - 'pca_results': List of PCA analysis results
     """
@@ -423,6 +450,10 @@ def load_results(results_dir='../results'):
     with open(os.path.join(results_dir, 'all_global_lime.pkl'), 'rb') as f:
         lime_results = pickle.load(f)
 
+    # Load clustering results
+    with open(os.path.join(results_dir, 'all_clustering_results.pkl'), 'rb') as f:
+        clustering_results = pickle.load(f)
+
     with open(os.path.join(results_dir, 'all_shap_results.pkl'), 'rb') as f:
         shap_results = pickle.load(f)
 
@@ -433,6 +464,7 @@ def load_results(results_dir='../results'):
         'model_metrics': metrics_df,
         'lime_results': lime_results,
         'clustering_scores': clustering_df,
+        'clustering_results': clustering_results,
         'shap_results': shap_results,
         'pca_results': pca_results
     }

@@ -209,23 +209,6 @@ def train_model(model_name, params, train_features, train_labels, test_features,
     return model_details
 
 
-def load_trained_models(models_file, params_file):
-    """
-    Load all trained models and their parameters.
-    """
-    # Load the trained model pipelines
-    with open(models_file, 'rb') as f:
-        loaded_models = pickle.load(f)
-    
-    # Load the parameters and metrics
-    with open(params_file, 'r') as f:
-        params_info = json.load(f)
-    
-    print(f"Loaded {len(loaded_models)} trained models from {models_file}")
-    print(f"Loaded parameters from {params_file}")
-    
-    return loaded_models, params_info
-
 def evaluate_model(model_pipeline, model_name, train_features, train_labels,
                    test_features, test_labels):
     """
@@ -377,19 +360,6 @@ def get_shaps(current_model, scaled_train_data, scaled_test_data):
 Clusters
 '''
 
-def get_scaled_medians(data_scaled, clusters):
-    """
-    TODO
-    """
-    cluster_medians = []
-    for i in range(len(np.unique(clusters))):
-        cluster_points = data_scaled[clusters == i]
-        median = np.median(cluster_points, axis=0)
-        cluster_medians.append(median)
-    return cluster_medians
-
-
-# Get Data, Shaps and Clusters for CM Quadrant
 def get_cm_data(setting, scaled_data, shaps, prediction, labels, gmm=None, shap_idxs=None):
     """
     Returns idx, values, shaps and cluster for a specific quadrant in the confusion matrix.
