@@ -1248,7 +1248,7 @@ def plot_pca_analysis_comparison(pca_results, save_path):
 # Helper Plotting Functions (Clustering, PCA details, LIME components)
 # ============================================================================
 
-def plot_bic_elbow(bic_scores, save_path, sample_type='positive'):
+def plot_bic_elbow(bic_scores, save_path):
     """
     Plot BIC scores for different numbers of clusters (elbow plot).
 
@@ -1258,8 +1258,6 @@ def plot_bic_elbow(bic_scores, save_path, sample_type='positive'):
         BIC scores for n_clusters from 1 to len(bic_scores)
     save_path : str
         Full path to save the figure
-    sample_type : str
-        'positive' or 'negative' for plot labeling
     """
     n_clusters_range = list(range(1, len(bic_scores) + 1))
 
@@ -1275,7 +1273,7 @@ def plot_bic_elbow(bic_scores, save_path, sample_type='positive'):
 
     plt.xlabel('Number of Clusters', fontsize=12)
     plt.ylabel('BIC Score', fontsize=12)
-    plt.title(f'BIC Elbow Plot - {sample_type.capitalize()} Samples', fontsize=14)
+    plt.title('BIC Elbow Plot - All Training Data', fontsize=14)
     plt.legend()
     plt.grid(True, alpha=0.3)
     plt.tight_layout()

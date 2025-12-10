@@ -47,7 +47,7 @@ def perform_clustering(
     verbose=True
 ):
     """
-    Perform GMM clustering on SHAP values for both positive and negative samples.
+    Perform GMM clustering on ALL SHAP values, then separate by positive/negative for visualization.
 
     Parameters:
     -----------
@@ -79,10 +79,11 @@ def perform_clustering(
     Returns:
     --------
     dict : Dictionary containing:
-        - 'best_score_positive': Best BIC score for positive samples
-        - 'best_score_negative': Best BIC score for negative samples
-        - 'positive_clustering': Dict with positive clustering details
-        - 'negative_clustering': Dict with negative clustering details
+        - 'best_score': Best BIC score
+        - 'best_gmm': Best GMM model
+        - 'best_n_clusters': Optimal number of clusters
+        - 'clusters_train': Cluster assignments for all training data
+        - 'clusters_test': Cluster assignments for all test data
     """
 
     if verbose:
@@ -102,49 +103,108 @@ def perform_clustering(
     # Create all necessary subdirectories
     os.makedirs(os.path.join(plots_dir, "clusters"), exist_ok=True)
 
-    # ======================
-    # POSITIVE CLUSTERING
-    # ======================
+    # ========================================
+    # 1. CLUSTER ON ALL TRAINING DATA
+    # ========================================
     if verbose:
-        print("\n" + "-"*60)
-        print("Clustering Positive Samples (pMCI)")
-        print("-"*60)
+        print("\nClustering on all training data...")
+        print(f"Searching for optimal number of clusters using BIC...")
 
-    positive_result = _perform_sample_clustering(
-        shap_values_train,
-        shap_values_test,
-        train_labels,
-        test_labels,
-        train_features,
-        scaled_train_data,
-        scaled_test_data,
-        train_predictions,
-        test_predictions,
+    best_score = np.inf  # BIC should be minimized
+    best_gmm = None
+    best_n_clusters = None
+    bic_scores = []
+
+    # Search for optimal number of clusters (2-6) using BIC
+    for n_clusters in range(2, 7):
+        gmm = GaussianMixture(n_components=n_clusters, random_state=42)
+        gmm.fit(shap_values_train)  # ALL training data
+
+        bic = gmm.bic(shap_values_train)
+        bic_scores.append(bic)
+
+        # Track best configuration (lowest BIC)
+        if bic < best_score:
+            best_score = bic
+            best_gmm = gmm
+            best_n_clusters = n_clusters
+
+    if verbose:
+        print(f"\nBest clustering configuration:")
+        print(f"  BIC Score: {best_score:.4f}")
+        print(f"  Number of clusters: {best_n_clusters}")
+        print(f"  Using all {shap_values_train.shape[1]} SHAP features")
+
+    # Plot single BIC elbow curve
+    plot_bic_elbow(
+        bic_scores,
+        os.path.join(plots_dir, "clusters", "bic_elbow.pdf")
+    )
+
+    if verbose:
+        print(f"  ✓ BIC elbow plot saved")
+
+    # ========================================
+    # 2. ASSIGN CLUSTERS TO ALL SAMPLES
+    # ========================================
+    clusters_train_all = best_gmm.predict(shap_values_train)
+    clusters_test_all = best_gmm.predict(shap_values_test)
+
+    # Create dynamic mapping for any number of clusters
+    gmm_to_subtype_mapping = {i: f"Cluster {i}" for i in range(best_n_clusters)}
+
+    # ========================================
+    # 3. SEPARATE BY POSITIVE/NEGATIVE FOR FREQUENCY PLOTS
+    # ========================================
+    shap_idx = np.arange(shap_values_train.shape[1])  # All SHAP features
+
+    # POSITIVE samples
+    if verbose:
+        print("\nGenerating frequency plots for positive samples...")
+
+    positive_train_clusters = clusters_train_all[train_labels]
+    positive_test_clusters = clusters_test_all[test_labels]
+
+    # Confusion matrix pairs for positive
+    confusion_matrix_pairs_positive = [((1, 1), 'TP'), ((1, 0), 'FP')]
+
+    _create_frequency_plots(
+        clusters_train_all, positive_train_clusters,
+        clusters_test_all, positive_test_clusters,
+        train_labels, test_labels,
+        confusion_matrix_pairs_positive,
+        scaled_train_data, scaled_test_data,
+        shap_values_train, shap_values_test,
+        train_predictions, test_predictions,
+        best_gmm, gmm_to_subtype_mapping,
+        shap_idx, plots_dir,
         sample_type='positive',
-        plots_dir=plots_dir,
+        label_name='Positive',
         verbose=verbose
     )
 
-    # ======================
-    # NEGATIVE CLUSTERING
-    # ======================
+    # NEGATIVE samples
     if verbose:
-        print("\n" + "-"*60)
-        print("Clustering Negative Samples (sMCI)")
-        print("-"*60)
+        print("\nGenerating frequency plots for negative samples...")
 
-    negative_result = _perform_sample_clustering(
-        shap_values_train,
-        shap_values_test,
-        train_labels,
-        test_labels,
-        train_features,
-        scaled_train_data,
-        scaled_test_data,
-        train_predictions,
-        test_predictions,
+    negative_train_clusters = clusters_train_all[~train_labels]
+    negative_test_clusters = clusters_test_all[~test_labels]
+
+    # Confusion matrix pairs for negative
+    confusion_matrix_pairs_negative = [((0, 0), 'TN'), ((0, 1), 'FN')]
+
+    _create_frequency_plots(
+        clusters_train_all, negative_train_clusters,
+        clusters_test_all, negative_test_clusters,
+        train_labels, test_labels,
+        confusion_matrix_pairs_negative,
+        scaled_train_data, scaled_test_data,
+        shap_values_train, shap_values_test,
+        train_predictions, test_predictions,
+        best_gmm, gmm_to_subtype_mapping,
+        shap_idx, plots_dir,
         sample_type='negative',
-        plots_dir=plots_dir,
+        label_name='Negative',
         verbose=verbose
     )
 
@@ -154,96 +214,47 @@ def perform_clustering(
         print("="*60)
 
     return {
-        'best_score_positive': positive_result['best_score'],
-        'best_score_negative': negative_result['best_score'],
-        'positive_clustering': positive_result,
-        'negative_clustering': negative_result
+        'best_score': best_score,
+        'best_gmm': best_gmm,
+        'best_n_clusters': best_n_clusters,
+        'clusters_train': clusters_train_all,
+        'clusters_test': clusters_test_all
     }
 
 
-def _perform_sample_clustering(
-    shap_values_train,
-    shap_values_test,
-    train_labels,
-    test_labels,
-    train_features,
-    scaled_train_data,
-    scaled_test_data,
-    train_predictions,
-    test_predictions,
-    sample_type='positive',
-    plots_dir='../plots',
-    verbose=True
+def _create_frequency_plots(
+    clusters_train_all, sample_train_clusters,
+    clusters_test_all, sample_test_clusters,
+    train_labels, test_labels,
+    confusion_matrix_pairs,
+    scaled_train_data, scaled_test_data,
+    shap_values_train, shap_values_test,
+    train_predictions, test_predictions,
+    best_gmm, gmm_to_subtype_mapping,
+    shap_idx, plots_dir,
+    sample_type, label_name, verbose
 ):
     """
-    Perform clustering for a specific sample type (positive or negative).
+    Create frequency plots for positive or negative samples.
 
     Parameters:
     -----------
-    sample_type : str
-        Either 'positive' or 'negative'
-
-    Returns:
-    --------
-    dict : Clustering details including best_score, best_gmm, best_n_clusters
+    clusters_train_all : np.ndarray
+        Cluster assignments for ALL training data
+    sample_train_clusters : np.ndarray
+        Cluster assignments for this sample type (positive or negative) in training
+    clusters_test_all : np.ndarray
+        Cluster assignments for ALL test data
+    sample_test_clusters : np.ndarray
+        Cluster assignments for this sample type in test
+    confusion_matrix_pairs : list
+        List of ((label, pred), name) tuples for CM quadrants
+    ...other parameters as before...
     """
 
-    # Select samples based on type
-    if sample_type == 'positive':
-        shap_data_train = shap_values_train[train_labels]
-        label_name = "Positive"
-        confusion_matrix_pairs = [((1, 1), 'TP'), ((1, 0), 'FP')]
-    else:
-        shap_data_train = shap_values_train[~train_labels]
-        label_name = "Negative"
-        confusion_matrix_pairs = [((0, 0), 'TN'), ((0, 1), 'FN')]
-
-    best_score = np.inf  # BIC should be minimized
-    best_gmm = None
-    best_n_clusters = None
-
-    # Use all SHAP values
-    shap_idx = np.arange(shap_data_train.shape[1])
-
-    # Search for optimal number of clusters (1-10) using BIC
-    bic_scores = []
-
-    if verbose:
-        print(f"Searching for optimal number of clusters using BIC...")
-
-    for n_clusters in range(2, 7):
-        # Fit GMM
-        gmm = GaussianMixture(n_components=n_clusters, random_state=42)
-        gmm.fit(shap_data_train)
-
-        # Calculate BIC
-        bic = gmm.bic(shap_data_train)
-        bic_scores.append(bic)
-
-        # Track best configuration (lowest BIC)
-        if bic < best_score:
-            best_score = bic
-            best_gmm = gmm
-            best_n_clusters = n_clusters
-
-    # Plot BIC elbow curve
-    plot_bic_elbow(
-        bic_scores,
-        os.path.join(plots_dir, "clusters", f"bic_elbow_{sample_type}.pdf"),
-        sample_type=sample_type
-    )
-
-    if verbose:
-        print(f"Best clustering configuration for {label_name}:")
-        print(f"  BIC Score: {best_score:.4f}")
-        print(f"  Number of clusters: {best_n_clusters}")
-        print(f"  Using all {shap_data_train.shape[1]} SHAP features")
-
     # ===========================
-    # Train Data Clustering
+    # Train Data Plots
     # ===========================
-    clusters_train = best_gmm.predict(shap_data_train)
-
     # Get CM data for train
     cm_data_train = {}
     for cm_pair, cm_name in confusion_matrix_pairs:
@@ -254,11 +265,8 @@ def _perform_sample_clustering(
         cm_data_train[cm_name] = {'cluster': cluster, 'idxs': idxs}
 
     # Plot train cluster frequencies
-    # Create dynamic mapping for any number of clusters
-    gmm_to_subtype_mapping = {i: f"Cluster {i}" for i in range(best_n_clusters)}
-
     train_cluster_labels = pd.Series(
-        [gmm_to_subtype_mapping.get(item, f"Cluster {item}") for item in clusters_train]
+        [gmm_to_subtype_mapping.get(item, f"Cluster {item}") for item in sample_train_clusters]
     )
 
     plot_cluster_frequency_pie(
@@ -290,15 +298,8 @@ def _perform_sample_clustering(
         print(f"  Skipped nested pie chart for train: {cm1_name} or {cm2_name} has no samples")
 
     # ===========================
-    # Test Data Clustering
+    # Test Data Plots
     # ===========================
-    if sample_type == 'positive':
-        shap_data_test = shap_values_test[test_labels]
-    else:
-        shap_data_test = shap_values_test[~test_labels]
-
-    clusters_test = best_gmm.predict(shap_data_test)
-
     # Get CM data for test
     cm_data_test = {}
     for cm_pair, cm_name in confusion_matrix_pairs:
@@ -310,7 +311,7 @@ def _perform_sample_clustering(
 
     # Plot test cluster frequencies
     test_cluster_labels = pd.Series(
-        [gmm_to_subtype_mapping.get(item, f"Cluster {item}") for item in clusters_test]
+        [gmm_to_subtype_mapping.get(item, f"Cluster {item}") for item in sample_test_clusters]
     )
 
     plot_cluster_frequency_pie(
@@ -342,21 +343,13 @@ def _perform_sample_clustering(
 
     # Print cluster distributions
     if verbose:
-        print(f"\nTrain cluster distribution ({label_name}):")
-        for cluster_id, count in Counter(clusters_train).items():
-            print(f"  Cluster {cluster_id}: {count} ({count/len(clusters_train)*100:.1f}%)")
+        print(f"  Train cluster distribution ({label_name}):")
+        for cluster_id, count in Counter(sample_train_clusters).items():
+            print(f"    Cluster {cluster_id}: {count} ({count/len(sample_train_clusters)*100:.1f}%)")
 
-        print(f"\nTest cluster distribution ({label_name}):")
-        for cluster_id, count in Counter(clusters_test).items():
-            print(f"  Cluster {cluster_id}: {count} ({count/len(clusters_test)*100:.1f}%)")
-
-    return {
-        'best_score': best_score,
-        'best_gmm': best_gmm,
-        'best_n_clusters': best_n_clusters,
-        'clusters_train': clusters_train,
-        'clusters_test': clusters_test
-    }
+        print(f"  Test cluster distribution ({label_name}):")
+        for cluster_id, count in Counter(sample_test_clusters).items():
+            print(f"    Cluster {cluster_id}: {count} ({count/len(sample_test_clusters)*100:.1f}%)")
 
 
 if __name__ == "__main__":

@@ -177,7 +177,12 @@ def run_pipeline(
         best_model = next((m for m in trained_models if m['name'] == global_best_model_name), trained_models[0])
 
         if verbose:
-            tqdm.write(f"  Training complete. Using global best model: {best_model['name']} "
+            
+            if model is not None:
+                tqdm.write(f"  Training complete. Using user-specified model: {best_model['name']} "
+                       f"(AUC={best_model['test_auc']:.4f}, Acc={best_model['test_accuracy']:.4f})")
+            else:
+                tqdm.write(f"  Training complete. Using global best model: {best_model['name']} "
                        f"(AUC={best_model['test_auc']:.4f}, Acc={best_model['test_accuracy']:.4f})")
         
         # Store feature column names in best_model for downstream use
@@ -247,16 +252,15 @@ def run_pipeline(
 
         if verbose:
             tqdm.write(f"  ✓ Clustering analysis complete")
-            tqdm.write(f"    - Positive score: {clustering_result['best_score_positive']:.4f}")
-            tqdm.write(f"    - Negative score: {clustering_result['best_score_negative']:.4f}")
+            tqdm.write(f"    - BIC score: {clustering_result['best_score']:.4f}")
+            tqdm.write(f"    - Number of clusters: {clustering_result['best_n_clusters']}")
 
         # Store clustering scores
         all_clustering_scores.append({
             'split': split_name,
             'model': best_model['name'],
-            'score_positive': clustering_result['best_score_positive'],
-            'score_negative': clustering_result['best_score_negative'],
-            'score_combined': (clustering_result['best_score_positive'] + clustering_result['best_score_negative']) / 2
+            'bic_score': clustering_result['best_score'],
+            'n_clusters': clustering_result['best_n_clusters']
         })
 
         # 5. Perform PCA analysis with scaled data and SHAP values
