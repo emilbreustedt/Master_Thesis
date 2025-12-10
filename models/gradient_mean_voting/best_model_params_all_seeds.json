@@ -1,0 +1,446 @@
+{
+    "Naive Bayes": {
+        "best_params": {
+            "var_smoothing": 9.999999999999998e-13
+        },
+        "param_stats": {
+            "var_smoothing": {
+                "type": "numerical",
+                "median": 9.999999999999998e-13,
+                "std": 2.0194839173657902e-28,
+                "min": 1e-12,
+                "max": 1e-12
+            }
+        },
+        "custom_params": {},
+        "median_cv_auc": 0.8492353145637818,
+        "median_test_auc": 0.8583066239316239,
+        "std_cv_auc": 0.011543445582593534,
+        "std_test_auc": 0.03219884613620097,
+        "n_splits": 91
+    },
+    "Logistic Regression": {
+        "best_params": {
+            "solver": "saga",
+            "penalty": "elasticnet",
+            "l1_ratio": 0.4208791208791208,
+            "class_weight": "balanced",
+            "C": 0.06835552223540566
+        },
+        "param_stats": {
+            "solver": {
+                "type": "categorical",
+                "mode": "saga",
+                "distribution": {
+                    "saga": 91
+                },
+                "mode_frequency": 1.0
+            },
+            "penalty": {
+                "type": "categorical",
+                "mode": "elasticnet",
+                "distribution": {
+                    "elasticnet": 56,
+                    "l2": 23,
+                    "l1": 12
+                },
+                "mode_frequency": 0.6153846153846154
+            },
+            "l1_ratio": {
+                "type": "numerical",
+                "median": 0.4208791208791208,
+                "std": 0.2030084085935031,
+                "min": 0.1,
+                "max": 0.7
+            },
+            "class_weight": {
+                "type": "categorical",
+                "mode": "balanced",
+                "distribution": {
+                    "balanced": 91
+                },
+                "mode_frequency": 1.0
+            },
+            "C": {
+                "type": "numerical",
+                "median": 0.06835552223540566,
+                "std": 0.05329779393499309,
+                "min": 0.01,
+                "max": 0.1778279410038923
+            }
+        },
+        "custom_params": {
+            "max_iter": 1000,
+            "random_state": 42
+        },
+        "median_cv_auc": 0.9241028340791437,
+        "median_test_auc": 0.9223954642097802,
+        "std_cv_auc": 0.009934057768353505,
+        "std_test_auc": 0.027065860816586792,
+        "n_splits": 91
+    },
+    "Decision Tree": {
+        "best_params": {
+            "min_samples_split": 32,
+            "min_samples_leaf": 16,
+            "max_features": null,
+            "max_depth": 7,
+            "criterion": "gini",
+            "class_weight": "balanced"
+        },
+        "param_stats": {
+            "min_samples_split": {
+                "type": "numerical",
+                "median": 32.0,
+                "std": 19.492634671186572,
+                "min": 2.0,
+                "max": 50.0
+            },
+            "min_samples_leaf": {
+                "type": "numerical",
+                "median": 16.0,
+                "std": 4.865042554105199,
+                "min": 10.0,
+                "max": 20.0
+            },
+            "max_features": {
+                "type": "categorical",
+                "mode": "None",
+                "distribution": {
+                    "None": 91
+                },
+                "mode_frequency": 1.0
+            },
+            "max_depth": {
+                "type": "numerical",
+                "median": 7.0,
+                "std": 6.338821224038807,
+                "min": 3.0,
+                "max": 20.0
+            },
+            "criterion": {
+                "type": "categorical",
+                "mode": "gini",
+                "distribution": {
+                    "gini": 47,
+                    "entropy": 44
+                },
+                "mode_frequency": 0.5164835164835165
+            },
+            "class_weight": {
+                "type": "categorical",
+                "mode": "balanced",
+                "distribution": {
+                    "balanced": 46,
+                    "None": 45
+                },
+                "mode_frequency": 0.5054945054945055
+            }
+        },
+        "custom_params": {
+            "random_state": 42
+        },
+        "median_cv_auc": 0.8848106533499792,
+        "median_test_auc": 0.876223241590214,
+        "std_cv_auc": 0.017736056024866182,
+        "std_test_auc": 0.03478108071670814,
+        "n_splits": 91
+    },
+    "Random Forest": {
+        "best_params": {
+            "n_estimators": 146,
+            "min_samples_split": 10,
+            "min_samples_leaf": 6,
+            "max_features": "sqrt",
+            "max_depth": 13,
+            "class_weight": null,
+            "bootstrap": true
+        },
+        "param_stats": {
+            "n_estimators": {
+                "type": "numerical",
+                "median": 146.0,
+                "std": 42.99779680552494,
+                "min": 100.0,
+                "max": 200.0
+            },
+            "min_samples_split": {
+                "type": "numerical",
+                "median": 10.0,
+                "std": 6.458323188973676,
+                "min": 2.0,
+                "max": 20.0
+            },
+            "min_samples_leaf": {
+                "type": "numerical",
+                "median": 6.0,
+                "std": 2.7018221655262082,
+                "min": 5.0,
+                "max": 15.0
+            },
+            "max_features": {
+                "type": "categorical",
+                "mode": "sqrt",
+                "distribution": {
+                    "sqrt": 91
+                },
+                "mode_frequency": 1.0
+            },
+            "max_depth": {
+                "type": "numerical",
+                "median": 13.0,
+                "std": 3.7103171464031064,
+                "min": 10.0,
+                "max": 20.0
+            },
+            "class_weight": {
+                "type": "categorical",
+                "mode": "None",
+                "distribution": {
+                    "None": 91
+                },
+                "mode_frequency": 1.0
+            },
+            "bootstrap": {
+                "type": "categorical",
+                "mode": "True",
+                "distribution": {
+                    "True": 91
+                },
+                "mode_frequency": 1.0
+            }
+        },
+        "custom_params": {
+            "random_state": 42
+        },
+        "median_cv_auc": 0.9199464524765729,
+        "median_test_auc": 0.9166535536323105,
+        "std_cv_auc": 0.010263339128168573,
+        "std_test_auc": 0.025045695718987255,
+        "n_splits": 91
+    },
+    "Gradient Boosting": {
+        "best_params": {
+            "subsample": 0.7725274725274724,
+            "n_estimators": 102,
+            "min_samples_split": 25,
+            "min_samples_leaf": 15,
+            "max_features": "sqrt",
+            "max_depth": 6,
+            "learning_rate": 0.08483428982440722
+        },
+        "param_stats": {
+            "subsample": {
+                "type": "numerical",
+                "median": 0.7725274725274724,
+                "std": 0.07119997232054975,
+                "min": 0.7,
+                "max": 0.9
+            },
+            "n_estimators": {
+                "type": "numerical",
+                "median": 102.0,
+                "std": 45.03483871922236,
+                "min": 50.0,
+                "max": 150.0
+            },
+            "min_samples_split": {
+                "type": "numerical",
+                "median": 25.0,
+                "std": 14.999094284937135,
+                "min": 10.0,
+                "max": 50.0
+            },
+            "min_samples_leaf": {
+                "type": "numerical",
+                "median": 15.0,
+                "std": 5.6936440367819285,
+                "min": 5.0,
+                "max": 20.0
+            },
+            "max_features": {
+                "type": "categorical",
+                "mode": "sqrt",
+                "distribution": {
+                    "None": 45,
+                    "sqrt": 46
+                },
+                "mode_frequency": 0.5054945054945055
+            },
+            "max_depth": {
+                "type": "numerical",
+                "median": 6.0,
+                "std": 1.50159919582758,
+                "min": 3.0,
+                "max": 7.0
+            },
+            "learning_rate": {
+                "type": "categorical",
+                "mode": "0.08483428982440722",
+                "distribution": {
+                    "0.029126326549087384": 12,
+                    "0.1050578651602419": 7,
+                    "0.05531681197617227": 4,
+                    "0.19952623149688797": 11,
+                    "0.08483428982440722": 14,
+                    "0.015336077187700116": 4,
+                    "0.0685037404770633": 9,
+                    "0.16111755292724614": 3,
+                    "0.0446683592150963": 3,
+                    "0.13010252169108316": 8,
+                    "0.01": 7,
+                    "0.018992031790533336": 5,
+                    "0.012383891628926717": 3,
+                    "0.02351952635070959": 1
+                },
+                "mode_frequency": 0.15384615384615385
+            }
+        },
+        "custom_params": {
+            "random_state": 42
+        },
+        "median_cv_auc": 0.9258578431372548,
+        "median_test_auc": 0.9145856455789864,
+        "std_cv_auc": 0.01154904967929425,
+        "std_test_auc": 0.024456951038851166,
+        "n_splits": 91
+    },
+    "MLP Classifier": {
+        "best_params": {
+            "solver": "sgd",
+            "learning_rate_init": 0.06845054945054944,
+            "learning_rate": "constant",
+            "hidden_layer_sizes": [
+                50
+            ],
+            "alpha": 0.9067444078496953,
+            "activation": "tanh"
+        },
+        "param_stats": {
+            "solver": {
+                "type": "categorical",
+                "mode": "sgd",
+                "distribution": {
+                    "adam": 24,
+                    "sgd": 67
+                },
+                "mode_frequency": 0.7362637362637363
+            },
+            "learning_rate_init": {
+                "type": "numerical",
+                "median": 0.06845054945054944,
+                "std": 0.04395683790491763,
+                "min": 0.001,
+                "max": 0.1
+            },
+            "learning_rate": {
+                "type": "categorical",
+                "mode": "constant",
+                "distribution": {
+                    "constant": 59,
+                    "adaptive": 32
+                },
+                "mode_frequency": 0.6483516483516484
+            },
+            "hidden_layer_sizes": {
+                "type": "categorical",
+                "mode": "(50,)",
+                "distribution": {
+                    "(100,)": 8,
+                    "(50, 25)": 32,
+                    "(50,)": 35,
+                    "(100, 50)": 16
+                },
+                "mode_frequency": 0.38461538461538464
+            },
+            "alpha": {
+                "type": "numerical",
+                "median": 0.9067444078496953,
+                "std": 1.937556503051254,
+                "min": 1e-05,
+                "max": 10.0
+            },
+            "activation": {
+                "type": "categorical",
+                "mode": "tanh",
+                "distribution": {
+                    "tanh": 81,
+                    "relu": 10
+                },
+                "mode_frequency": 0.8901098901098901
+            }
+        },
+        "custom_params": {
+            "max_iter": 1000,
+            "early_stopping": true,
+            "random_state": 42
+        },
+        "median_cv_auc": 0.9219289164941339,
+        "median_test_auc": 0.9161089585534813,
+        "std_cv_auc": 0.010447047899794715,
+        "std_test_auc": 0.025840578497234395,
+        "n_splits": 91
+    },
+    "SVC": {
+        "best_params": {
+            "kernel": "rbf",
+            "gamma": 0.0001,
+            "degree": 4,
+            "class_weight": null,
+            "C": 92.56159397910822
+        },
+        "param_stats": {
+            "kernel": {
+                "type": "categorical",
+                "mode": "rbf",
+                "distribution": {
+                    "rbf": 85,
+                    "sigmoid": 6
+                },
+                "mode_frequency": 0.9340659340659341
+            },
+            "gamma": {
+                "type": "categorical",
+                "mode": "0.0001",
+                "distribution": {
+                    "0.0003727593720314938": 13,
+                    "0.0001": 72,
+                    "auto": 6
+                },
+                "mode_frequency": 0.7912087912087912
+            },
+            "degree": {
+                "type": "numerical",
+                "median": 4.0,
+                "std": 0.5260971078499264,
+                "min": 2.0,
+                "max": 4.0
+            },
+            "class_weight": {
+                "type": "categorical",
+                "mode": "None",
+                "distribution": {
+                    "None": 91
+                },
+                "mode_frequency": 1.0
+            },
+            "C": {
+                "type": "numerical",
+                "median": 92.56159397910822,
+                "std": 200.43555628611352,
+                "min": 0.2682695795279726,
+                "max": 1000.0
+            }
+        },
+        "custom_params": {
+            "max_iter": -1,
+            "probability": true,
+            "random_state": 42
+        },
+        "median_cv_auc": 0.9195659971305595,
+        "median_test_auc": 0.924366449876654,
+        "std_cv_auc": 0.010509328387928984,
+        "std_test_auc": 0.02454692430554534,
+        "n_splits": 91
+    }
+}

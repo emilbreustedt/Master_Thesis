@@ -148,6 +148,7 @@ def plot_shap_violin(shap_values, features, feature_names, title, save_path, max
         If True, apply z-score normalization (mean=0, std=1) to make features
         with different scales comparable. Default: True
     """
+    
     # Defensive validation: check for minimum sample count
     if len(shap_values) < 2:
         print(f"Warning: Cannot create violin plot '{title}' with {len(shap_values)} sample(s). Minimum 2 required.")
@@ -168,7 +169,12 @@ def plot_shap_violin(shap_values, features, feature_names, title, save_path, max
         show=False
     )
     plt.title(title)
-    plt.xlim(-.5, .5)
+
+    # Set symmetric x-axis limits based on SHAP values
+    max_abs_shap = np.abs(shap_values).max()
+    padding = max_abs_shap * 0.1  # Add 10% padding
+    plt.xlim(-max_abs_shap - padding, max_abs_shap + padding)
+
     plt.savefig(save_path, bbox_inches='tight')
     plt.close()
 
@@ -1242,35 +1248,38 @@ def plot_pca_analysis_comparison(pca_results, save_path):
 # Helper Plotting Functions (Clustering, PCA details, LIME components)
 # ============================================================================
 
-def plot_cluster_performance(score_total, min_n_shap, max_n_shap, save_path):
+def plot_bic_elbow(bic_scores, save_path, sample_type='positive'):
     """
-    Plot clustering performance scores for different numbers of clusters.
+    Plot BIC scores for different numbers of clusters (elbow plot).
 
     Parameters:
     -----------
-    score_total : list of lists
-        Scores for each cluster configuration
-    min_n_shap : int
-        Minimum number of SHAP values
-    max_n_shap : int
-        Maximum number of SHAP values
+    bic_scores : list
+        BIC scores for n_clusters from 1 to len(bic_scores)
     save_path : str
         Full path to save the figure
+    sample_type : str
+        'positive' or 'negative' for plot labeling
     """
+    n_clusters_range = list(range(1, len(bic_scores) + 1))
+
     plt.figure(figsize=(10, 6))
+    plt.plot(n_clusters_range, bic_scores, marker='o', linewidth=2, markersize=8)
 
-    colors = ["blue", "green", "red"]
-    labels = ["2 Clusters", "3 Clusters", "4 Clusters"]
+    # Mark the optimal point (lowest BIC)
+    optimal_idx = bic_scores.index(min(bic_scores))
+    optimal_n_clusters = optimal_idx + 1
+    plt.plot(optimal_n_clusters, bic_scores[optimal_idx],
+             marker='*', markersize=15, color='red',
+             label=f'Optimal: {optimal_n_clusters} clusters')
 
-    for i, (scores, color, label) in enumerate(zip(score_total, colors, labels)):
-        plt.plot(range(min_n_shap, max_n_shap), scores, label=label, color=color)
-
-    plt.xlabel("n most important shapley values")
-    plt.ylabel("Separation Score")
-    plt.title("Clustering Scores for different numbers of Clusters and Shapley Values")
+    plt.xlabel('Number of Clusters', fontsize=12)
+    plt.ylabel('BIC Score', fontsize=12)
+    plt.title(f'BIC Elbow Plot - {sample_type.capitalize()} Samples', fontsize=14)
     plt.legend()
-    plt.grid(True)
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.grid(True, alpha=0.3)
+    plt.tight_layout()
+    plt.savefig(save_path, bbox_inches='tight')
     plt.close()
 
 

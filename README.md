@@ -34,8 +34,6 @@ Shapley Klassifizierung für ursprüngliche LabelPa
 In plot_shap_violin() in plotting.py, can you change the x axis range ? Since I am working with probabilities, and right now the shapley value range is -4 to 4, which is way to large.
 Also can you add a normalization in plot_shap_violin() ? Because the features are differently scaled (different brain area sizes) but to compare them in the violin plot I need them to be normalized.  
 
-Sortierschlüssel.
-
 # Run: 
 
 # Machen
@@ -51,6 +49,7 @@ Clustering Score checken
 Generalization ? 
 Welche Decision Plots nutzen ? 
 91 runs ?
+Referenz julius?
 
 
 Additional stuff:

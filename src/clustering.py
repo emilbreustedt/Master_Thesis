@@ -23,11 +23,10 @@ from sklearn.mixture import GaussianMixture
 
 from utils import (
     get_cm_data,
-    cluster_separation_score,
     setup_plot
 )
 from plotting import (
-    plot_cluster_performance,
+    plot_bic_elbow,
     plot_cluster_frequency_pie,
     plot_nested_confusion_pie
 )
@@ -80,8 +79,8 @@ def perform_clustering(
     Returns:
     --------
     dict : Dictionary containing:
-        - 'best_score_positive': Best Calinski-Harabasz score for positive samples
-        - 'best_score_negative': Best Calinski-Harabasz score for negative samples
+        - 'best_score_positive': Best BIC score for positive samples
+        - 'best_score_negative': Best BIC score for negative samples
         - 'positive_clustering': Dict with positive clustering details
         - 'negative_clustering': Dict with negative clustering details
     """
@@ -186,7 +185,7 @@ def _perform_sample_clustering(
 
     Returns:
     --------
-    dict : Clustering details including best_score, best_gmm, best_shap_idxs
+    dict : Clustering details including best_score, best_gmm, best_n_clusters
     """
 
     # Select samples based on type
@@ -199,113 +198,67 @@ def _perform_sample_clustering(
         label_name = "Negative"
         confusion_matrix_pairs = [((0, 0), 'TN'), ((0, 1), 'FN')]
 
-    best_score = -1
+    best_score = np.inf  # BIC should be minimized
     best_gmm = None
-    best_shap_idxs = None
     best_n_clusters = None
-    best_n_shaps = None
-    min_n_shap = 2
-    n_clusters = 2
 
-    # Pre-compute feature importance order
-    shap_importance_order = np.argsort(np.abs(shap_data_train).mean(0))[::-1]
+    # Use all SHAP values
+    shap_idx = np.arange(shap_data_train.shape[1])
 
-    # Search for optimal number of SHAP features
-    scores = []
+    # Search for optimal number of clusters (1-10) using BIC
+    bic_scores = []
 
     if verbose:
-        print(f"Searching for optimal clustering configuration...")
+        print(f"Searching for optimal number of clusters using BIC...")
 
-    for n_shaps in range(min_n_shap, len(shap_data_train[0])):
-        shap_idx = shap_importance_order[:n_shaps]
-
-        # Select top n_shaps
-        temp_data = shap_data_train[:, shap_idx]
-
+    for n_clusters in range(2, 7):
         # Fit GMM
         gmm = GaussianMixture(n_components=n_clusters, random_state=42)
-        gmm.fit(temp_data)
+        gmm.fit(shap_data_train)
 
-        # Get cluster assignments for CM quadrants
-        first_pair, first_name = confusion_matrix_pairs[0]
-        second_pair, second_name = confusion_matrix_pairs[1]
+        # Calculate BIC
+        bic = gmm.bic(shap_data_train)
+        bic_scores.append(bic)
 
-        _, _, _, cluster1 = get_cm_data(
-            first_pair, scaled_train_data, shap_values_train,
-            train_predictions, train_labels, gmm, shap_idx
-        )
-        _, _, _, cluster2 = get_cm_data(
-            second_pair, scaled_train_data, shap_values_train,
-            train_predictions, train_labels, gmm, shap_idx
-        )
-
-        # Calculate separation score
-        score = cluster_separation_score(cluster1, cluster2)
-        scores.append(score)
-
-        # Skip NaN scores (occur when one CM quadrant is empty)
-        if not np.isnan(score) and score > best_score:
-            best_score = score
-            best_n_shaps = n_shaps
+        # Track best configuration (lowest BIC)
+        if bic < best_score:
+            best_score = bic
             best_gmm = gmm
-            best_shap_idxs = shap_idx
             best_n_clusters = n_clusters
 
-    # Safety check: if all scores are NaN (all configurations had empty CM quadrants)
-    if best_gmm is None or np.isnan(best_score):
-        if verbose:
-            print(f"Warning: Could not find valid clustering configuration for {label_name}")
-            print(f"  All configurations had empty confusion matrix quadrants")
-        # Use first configuration as fallback
-        best_n_shaps = min_n_shap
-        best_shap_idxs = shap_importance_order[:best_n_shaps]
-        best_gmm = GaussianMixture(n_components=n_clusters, random_state=42)
-        best_gmm.fit(shap_data_train[:, best_shap_idxs])
-        best_score = np.nan  # Mark as invalid
-
-    # Plot cluster performance
-    plot_cluster_performance(
-        [scores],  # List of score lists for each n_clusters
-        min_n_shap,
-        len(shap_data_train[0]),
-        os.path.join(plots_dir, "clusters", f"cluster_performance_{sample_type}.pdf")
+    # Plot BIC elbow curve
+    plot_bic_elbow(
+        bic_scores,
+        os.path.join(plots_dir, "clusters", f"bic_elbow_{sample_type}.pdf"),
+        sample_type=sample_type
     )
-
-    best_shaps = train_features.columns[best_shap_idxs]
 
     if verbose:
         print(f"Best clustering configuration for {label_name}:")
-        if np.isnan(best_score):
-            print(f"  Separation Score: NaN (no valid configurations found)")
-        else:
-            print(f"  Separation Score: {best_score:.4f}")
+        print(f"  BIC Score: {best_score:.4f}")
         print(f"  Number of clusters: {best_n_clusters}")
-        print(f"  Number of SHAP values: {best_n_shaps}")
-        print(f"  Best features: {best_shaps.values}")
+        print(f"  Using all {shap_data_train.shape[1]} SHAP features")
 
     # ===========================
     # Train Data Clustering
     # ===========================
-    shap_data_train_sliced = shap_data_train[:, best_shap_idxs]
-    clusters_train = best_gmm.predict(shap_data_train_sliced)
+    clusters_train = best_gmm.predict(shap_data_train)
 
     # Get CM data for train
     cm_data_train = {}
     for cm_pair, cm_name in confusion_matrix_pairs:
         idxs, values, shaps, cluster = get_cm_data(
             cm_pair, scaled_train_data, shap_values_train,
-            train_predictions, train_labels, best_gmm, best_shap_idxs
+            train_predictions, train_labels, best_gmm, shap_idx
         )
         cm_data_train[cm_name] = {'cluster': cluster, 'idxs': idxs}
 
     # Plot train cluster frequencies
-    gmm_to_subtype_mapping = {
-        0: "'Easy to Diagnose'",
-        1: "'Hard to Diagnose'"
-    }
+    # Create dynamic mapping for any number of clusters
+    gmm_to_subtype_mapping = {i: f"Cluster {i}" for i in range(best_n_clusters)}
 
     train_cluster_labels = pd.Series(
-        [gmm_to_subtype_mapping.get(item, item) for item in clusters_train]
+        [gmm_to_subtype_mapping.get(item, f"Cluster {item}") for item in clusters_train]
     )
 
     plot_cluster_frequency_pie(
@@ -320,9 +273,9 @@ def _perform_sample_clustering(
     cm2_cluster = cm_data_train[cm2_name]['cluster']
 
     if len(cm1_cluster) > 0 and len(cm2_cluster) > 0:
-        cm1_labels = pd.Series([gmm_to_subtype_mapping.get(item, item)
+        cm1_labels = pd.Series([gmm_to_subtype_mapping.get(item, f"Cluster {item}")
                                 for item in cm1_cluster])
-        cm2_labels = pd.Series([gmm_to_subtype_mapping.get(item, item)
+        cm2_labels = pd.Series([gmm_to_subtype_mapping.get(item, f"Cluster {item}")
                                 for item in cm2_cluster])
 
         plot_nested_confusion_pie(
@@ -344,21 +297,20 @@ def _perform_sample_clustering(
     else:
         shap_data_test = shap_values_test[~test_labels]
 
-    shap_data_test_sliced = shap_data_test[:, best_shap_idxs]
-    clusters_test = best_gmm.predict(shap_data_test_sliced)
+    clusters_test = best_gmm.predict(shap_data_test)
 
     # Get CM data for test
     cm_data_test = {}
     for cm_pair, cm_name in confusion_matrix_pairs:
         idxs, values, shaps, cluster = get_cm_data(
             cm_pair, scaled_test_data, shap_values_test,
-            test_predictions, test_labels, best_gmm, best_shap_idxs
+            test_predictions, test_labels, best_gmm, shap_idx
         )
         cm_data_test[cm_name] = {'cluster': cluster, 'idxs': idxs}
 
     # Plot test cluster frequencies
     test_cluster_labels = pd.Series(
-        [gmm_to_subtype_mapping.get(item, item) for item in clusters_test]
+        [gmm_to_subtype_mapping.get(item, f"Cluster {item}") for item in clusters_test]
     )
 
     plot_cluster_frequency_pie(
@@ -372,9 +324,9 @@ def _perform_sample_clustering(
     cm2_cluster_test = cm_data_test[cm2_name]['cluster']
 
     if len(cm1_cluster_test) > 0 and len(cm2_cluster_test) > 0:
-        cm1_labels_test = pd.Series([gmm_to_subtype_mapping.get(item, item)
+        cm1_labels_test = pd.Series([gmm_to_subtype_mapping.get(item, f"Cluster {item}")
                                      for item in cm1_cluster_test])
-        cm2_labels_test = pd.Series([gmm_to_subtype_mapping.get(item, item)
+        cm2_labels_test = pd.Series([gmm_to_subtype_mapping.get(item, f"Cluster {item}")
                                      for item in cm2_cluster_test])
 
         plot_nested_confusion_pie(
@@ -401,10 +353,7 @@ def _perform_sample_clustering(
     return {
         'best_score': best_score,
         'best_gmm': best_gmm,
-        'best_shap_idxs': best_shap_idxs,
         'best_n_clusters': best_n_clusters,
-        'best_n_shaps': best_n_shaps,
-        'best_shaps': best_shaps,
         'clusters_train': clusters_train,
         'clusters_test': clusters_test
     }

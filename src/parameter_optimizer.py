@@ -442,7 +442,7 @@ def save_best_params(all_results, model_configs, iteration_name, output_file='be
     return output_dict
 
 
-def run_parameter_optimization(iteration_name, data_dir, max_splits=None, gradients=False):
+def run_parameter_optimization(iteration_name, data_dir, max_splits=None, gradients=True):
     """
     Run parameter optimization across all splits.
 

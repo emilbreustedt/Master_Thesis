@@ -55,6 +55,7 @@ def run_pipeline(
     params_file='../models/best_model_params_all_seeds.json',
     use_gradients=True,
     max_splits=None,
+    model=None,
     verbose=True
 ):
     """
@@ -76,6 +77,9 @@ def run_pipeline(
         If False: 29 features (baseline only)
     max_splits : int, optional
         Maximum number of splits to process (for testing)
+    model : str, optional
+        Model name to use for SHAP/clustering/PCA analysis. If None, uses the
+        global best model (highest median test AUC across all splits)
     verbose : bool
         Whether to print progress information
 
@@ -102,7 +106,12 @@ def run_pipeline(
         all_params = json.load(f)
 
     # Determine global best model for SHAP/clustering/PCA analysis
-    global_best_model_name = get_global_best_model_name(params_file)
+    if model is not None:
+        # Use user-specified model
+        global_best_model_name = model
+    else:
+        # Use global best model (highest median test AUC)
+        global_best_model_name = get_global_best_model_name(params_file)
 
     # Initialize result storage
     all_model_metrics = []
@@ -113,7 +122,10 @@ def run_pipeline(
 
     if verbose:
         print(f"Found {len(train_files)} splits to process")
-        print(f"Using global best model for SHAP/clustering/PCA: {global_best_model_name}")
+        if model is not None:
+            print(f"Using user-specified model for SHAP/clustering/PCA: {global_best_model_name}")
+        else:
+            print(f"Using global best model for SHAP/clustering/PCA: {global_best_model_name}")
         print("="*60)
 
     # Iterate through each train file with progress bar
