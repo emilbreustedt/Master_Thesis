@@ -261,10 +261,8 @@ def run_pipeline(
             'split': split_name,
             'model': best_model['name'],
             'bic_score': clustering_result['best_score'],
-            'n_clusters': clustering_result['best_n_clusters'],
-            'score_positive': clustering_result['bic_positive'],
-            'score_negative': clustering_result['bic_negative'],
-            'score_combined': clustering_result['bic_combined']
+            'bic_test': clustering_result['bic_test'],
+            'n_clusters': clustering_result['best_n_clusters']
         })
 
         # Store clustering results with cluster assignments

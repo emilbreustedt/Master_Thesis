@@ -386,10 +386,10 @@ def plot_model_performance_lines(metrics_df, save_path,
     plt.close()
 
 
-def plot_model_performance_boxplots(metrics_df, save_path,
-                                     reference_auc=0.927, reference_acc=0.846):
+def plot_model_performance_violinplots(metrics_df, save_path,
+                                        reference_auc=0.927, reference_acc=0.846):
     """
-    Plot box plots showing distribution of model performance across all splits.
+    Plot violin plots showing distribution of model performance across all splits.
     Creates two subplots: one for test AUC and one for test accuracy.
 
     Parameters:
@@ -404,30 +404,38 @@ def plot_model_performance_boxplots(metrics_df, save_path,
     reference_acc : float, optional
         Reference accuracy value to plot as horizontal line (default: 0.846)
     """
-    # Create box plots to show distribution of performance across splits
+    # Create violin plots to show distribution of performance across splits
     fig, axes = plt.subplots(2, 1, figsize=(12, 12))
 
-    # Box plot for Test AUC
+    # Violin plot for Test AUC
     ax1 = axes[0]
-    metrics_df.boxplot(column='test_auc', by='model_name', ax=ax1, rot=45)
+    sns.violinplot(data=metrics_df, x='model_name', y='test_auc', ax=ax1, inner='box')
     ax1.set_title('Distribution of Test AUC Across All Splits by Model',
                   fontsize=14, fontweight='bold')
     ax1.set_xlabel('Model', fontsize=12)
     ax1.set_ylabel('Test AUC', fontsize=12)
-    ax1.axhline(y=reference_auc, color='red', linestyle='--', linewidth=2,
-                alpha=0.5, label='Original AUC')
-    plt.suptitle('')  # Remove automatic title
+    ax1.tick_params(axis='x', rotation=45)
 
-    # Box plot for Test Accuracy
+    # Add reference line with label
+    ax1.axhline(y=reference_auc, color='red', linestyle='--', linewidth=2,
+                alpha=0.7, label=f'Reference AUC: {reference_auc:.3f}')
+    ax1.legend(loc='lower right', fontsize=11)
+    ax1.grid(True, alpha=0.3, axis='y')
+
+    # Violin plot for Test Accuracy
     ax2 = axes[1]
-    metrics_df.boxplot(column='test_accuracy', by='model_name', ax=ax2, rot=45)
+    sns.violinplot(data=metrics_df, x='model_name', y='test_accuracy', ax=ax2, inner='box')
     ax2.set_title('Distribution of Test Accuracy Across All Splits by Model',
                   fontsize=14, fontweight='bold')
     ax2.set_xlabel('Model', fontsize=12)
     ax2.set_ylabel('Test Accuracy', fontsize=12)
-    ax2.axhline(y=reference_acc, color='pink', linestyle='--', linewidth=2,
-                alpha=0.5, label='Original Accuracy')
-    plt.suptitle('')  # Remove automatic title
+    ax2.tick_params(axis='x', rotation=45)
+
+    # Add reference line with label
+    ax2.axhline(y=reference_acc, color='red', linestyle='--', linewidth=2,
+                alpha=0.7, label=f'Reference Accuracy: {reference_acc:.3f}')
+    ax2.legend(loc='lower right', fontsize=11)
+    ax2.grid(True, alpha=0.3, axis='y')
 
     plt.tight_layout()
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
@@ -713,35 +721,31 @@ def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top
     bar_save_path = os.path.join(base_dir, 'shap_value_comparison.pdf')
 
     # =========================================================================
-    # PLOT 1: Heatmap (Signed SHAP values, sorted by absolute importance)
+    # PLOT 1: Heatmap (Absolute SHAP values)
     # =========================================================================
     fig1 = plt.figure(figsize=(12, 8))
     ax1 = fig1.add_subplot(1, 1, 1)
 
-    # Use signed SHAP values for the heatmap
-    shap_matrix_signed = all_mean_shap_signed[:, top_feature_indices]
+    # Use absolute SHAP values for the heatmap
+    shap_matrix_abs = all_mean_shap_abs[:, top_feature_indices]
 
-    # Use diverging colormap centered at zero to show positive/negative values
-    max_abs_val = np.abs(shap_matrix_signed).max()
-    im1 = ax1.imshow(shap_matrix_signed.T, aspect='auto', cmap='RdBu_r',
-                     interpolation='nearest', vmin=-max_abs_val, vmax=max_abs_val)
+    # Use sequential colormap for absolute values
+    max_val = shap_matrix_abs.max()
+    im1 = ax1.imshow(shap_matrix_abs.T, aspect='auto', cmap='Oranges',
+                     interpolation='nearest', vmin=0, vmax=max_val)
     ax1.set_yticks(range(n_top_features))
     ax1.set_yticklabels(top_feature_names, fontsize=10)
-    ax1.set_xlabel('Split Index', fontsize=12)
     ax1.set_ylabel('Feature', fontsize=12)
-    ax1.set_title(f'Mean Signed SHAP Values Across Splits\n(Top {n_top_features} Features by Absolute Importance)',
+    ax1.set_title(f'Mean Absolute SHAP Values Across Splits\n(Top {n_top_features} Features by Absolute Importance)',
                   fontsize=14, fontweight='bold')
 
     # Add colorbar
     cbar1 = plt.colorbar(im1, ax=ax1)
-    cbar1.set_label('Mean SHAP Value (Red=Positive, Blue=Negative)', fontsize=11)
+    cbar1.set_label('Mean Absolute SHAP Value', fontsize=11)
 
-    # Annotate with split names on x-axis (show every nth split to avoid crowding)
-    n_splits = len(splits)
-    tick_step = max(1, n_splits // 20)
-    ax1.set_xticks(range(0, n_splits, tick_step))
-    ax1.set_xticklabels([splits[i] for i in range(0, n_splits, tick_step)],
-                         rotation=45, ha='right', fontsize=9)
+    # Remove x-axis labels and ticks
+    ax1.set_xticks([])
+    ax1.set_xlabel('')
 
     plt.tight_layout()
     plt.savefig(heat_save_path, dpi=300, bbox_inches='tight')
@@ -775,81 +779,194 @@ def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top
     print(f"✓ SHAP bar chart saved to {bar_save_path}")
 
 
-def plot_shap_feature_consistency(all_shap_results, feature_names, save_path, n_top_features=10):
+def plot_shap_feature_consistency(all_shap_results, metrics_df, feature_names, save_path, n_top_features=10):
     """
-    Plot showing how consistently features appear in the top N across different splits.
+    Plot showing relationship between feature usage consistency and model performance.
+
+    Analyzes whether models that value different features than the consensus perform
+    better or worse. Two visualizations:
+    1. Scatter plot: Model AUC vs feature usage deviation from consensus
+    2. Feature importance plot: Which features distinguish high vs low performers
 
     Parameters:
     -----------
     all_shap_results : list of dict
-        List of SHAP result dictionaries
+        List of SHAP result dictionaries with 'shap_values_test', 'split', 'model'
     feature_names : list or pd.Index
         Names of all features
     save_path : str
         Full path to save the figure
     n_top_features : int
         Number of top features to track (default: 10)
+    metrics_df : pd.DataFrame, optional
+        DataFrame with 'split', 'model_name', 'test_auc' columns
     """
     if len(all_shap_results) == 0:
         print("Warning: No SHAP results provided for consistency plot")
         return
 
-    # Track how often each feature appears in top N
-    feature_counts = {fname: 0 for fname in feature_names}
-
+    # Step 1: Calculate mean SHAP importance across all splits (consensus)
+    all_mean_shap = []
     for result in all_shap_results:
-        # Get mean absolute SHAP values for this split
         mean_abs_shap = np.abs(result['shap_values_test']).mean(axis=0)
+        all_mean_shap.append(mean_abs_shap)
 
-        # Get top N features for this split
-        top_indices = np.argsort(mean_abs_shap)[-n_top_features:]
-        top_names = [feature_names[i] for i in top_indices]
+    # Global consensus: mean SHAP across all splits
+    consensus_shap = np.mean(all_mean_shap, axis=0)
 
-        # Count occurrences
-        for fname in top_names:
-            feature_counts[fname] += 1
+    # Step 2: Calculate deviation from consensus for each split
+    split_deviations = []
+    for i, result in enumerate(all_shap_results):
+        # Normalize both to sum to 1 (relative importance)
+        split_shap_norm = all_mean_shap[i] / all_mean_shap[i].sum()
+        consensus_norm = consensus_shap / consensus_shap.sum()
 
-    # Sort by frequency and get top features
-    sorted_features = sorted(feature_counts.items(), key=lambda x: x[1], reverse=True)
-    top_consistent_features = sorted_features[:n_top_features * 2]  # Show more to see variation
+        # Calculate deviation (using MAD - mean absolute deviation)
+        deviation = np.abs(split_shap_norm - consensus_norm).mean()
 
-    # Create bar plot
-    fig, ax = plt.subplots(figsize=(14, 8))
+        split_deviations.append({
+            'split': result['split'],
+            'model': result.get('model', 'unknown'),
+            'deviation': deviation,
+            'shap_values': all_mean_shap[i]
+        })
 
-    features = [f[0] for f in top_consistent_features]
-    counts = [f[1] for f in top_consistent_features]
-    percentages = [c / len(all_shap_results) * 100 for c in counts]
+    deviation_df = pd.DataFrame(split_deviations)
 
-    # Color bars by consistency
-    colors = plt.cm.RdYlGn(np.array(percentages) / 100)
+    # Step 3: Merge with performance metrics if available
+    if metrics_df is not None:
+        metrics_df_copy = metrics_df.copy()
+        metrics_df_copy['split'] = metrics_df_copy['split'].astype(str)
+        deviation_df['split'] = deviation_df['split'].astype(str)
 
-    y_pos = np.arange(len(features))
-    bars = ax.barh(y_pos, percentages, color=colors, alpha=0.8)
+        # Match on split and model
+        merged_df = pd.merge(
+            deviation_df,
+            metrics_df_copy[['split', 'model_name', 'test_auc']],
+            left_on=['split', 'model'],
+            right_on=['split', 'model_name'],
+            how='left'
+        )
+    else:
+        merged_df = deviation_df
+        merged_df['test_auc'] = np.nan
 
-    ax.set_yticks(y_pos)
-    ax.set_yticklabels(features, fontsize=10)
-    ax.set_xlabel('Percentage of Splits where Feature is in Top 10 (%)', fontsize=12)
-    ax.set_title(f'Feature Consistency Across Splits\n'
-                 f'(How often does each feature appear in top {n_top_features}?)',
-                 fontsize=14, fontweight='bold')
-    ax.grid(axis='x', alpha=0.3)
-    ax.invert_yaxis()
+    # Create two-panel plot
+    fig = plt.figure(figsize=(16, 6))
+    gs = fig.add_gridspec(1, 2, wspace=0.3)
 
-    # Add percentage labels on bars
-    for i, (bar, pct) in enumerate(zip(bars, percentages)):
-        width = bar.get_width()
-        ax.text(width + 1, bar.get_y() + bar.get_height()/2,
-                f'{pct:.1f}%', ha='left', va='center', fontsize=9)
+    # =========================================================================
+    # Panel 1: AUC vs Feature Usage Deviation
+    # =========================================================================
+    ax1 = fig.add_subplot(gs[0, 0])
 
-    # Add reference line at 100%
-    ax.axvline(x=100, color='red', linestyle='--', linewidth=2, alpha=0.5, label='100% (Always in top 10)')
+    if not merged_df['test_auc'].isna().all():
+        # Scatter plot with color gradient
+        scatter = ax1.scatter(merged_df['deviation'], merged_df['test_auc'],
+                            c=merged_df['test_auc'], cmap='RdYlGn',
+                            s=100, alpha=0.7, edgecolors='black', linewidth=0.5)
 
-    plt.legend(loc='lower right')
+        # Add trend line
+        valid_mask = ~merged_df['test_auc'].isna()
+        if valid_mask.sum() > 1:
+            z = np.polyfit(merged_df.loc[valid_mask, 'deviation'],
+                          merged_df.loc[valid_mask, 'test_auc'], 1)
+            p = np.poly1d(z)
+            x_trend = np.linspace(merged_df['deviation'].min(),
+                                 merged_df['deviation'].max(), 100)
+            ax1.plot(x_trend, p(x_trend), "r--", alpha=0.8, linewidth=2,
+                    label='Trend line')
+
+            # Calculate correlation
+            corr = merged_df.loc[valid_mask, 'deviation'].corr(
+                   merged_df.loc[valid_mask, 'test_auc'])
+            ax1.text(0.05, 0.95, f'Correlation: {corr:.3f}',
+                    transform=ax1.transAxes, fontsize=11,
+                    verticalalignment='top',
+                    bbox=dict(boxstyle='round', facecolor='wheat', alpha=0.5))
+
+        # Colorbar
+        cbar = plt.colorbar(scatter, ax=ax1)
+        cbar.set_label('Test AUC', fontsize=10)
+
+        ax1.set_xlabel('Feature Usage Deviation from Consensus', fontsize=12)
+        ax1.set_ylabel('Test AUC', fontsize=12)
+        ax1.set_title('Model Performance vs Feature Usage Consistency\n'
+                     'Do models using different features perform better or worse?',
+                     fontsize=13, fontweight='bold')
+        ax1.grid(True, alpha=0.3)
+        ax1.legend(loc='lower right')
+    else:
+        ax1.text(0.5, 0.5, 'No performance metrics available',
+                ha='center', va='center', fontsize=12)
+        ax1.set_xlabel('Feature Usage Deviation from Consensus', fontsize=12)
+        ax1.set_ylabel('Test AUC', fontsize=12)
+
+    # =========================================================================
+    # Panel 2: Feature Importance Comparison (High vs Low Performers)
+    # =========================================================================
+    ax2 = fig.add_subplot(gs[0, 1])
+
+    if not merged_df['test_auc'].isna().all():
+        # Split into high and low performers (median split)
+        median_auc = merged_df['test_auc'].median()
+        high_performers = merged_df[merged_df['test_auc'] >= median_auc]
+        low_performers = merged_df[merged_df['test_auc'] < median_auc]
+
+        # Calculate mean SHAP for each group
+        high_perf_shap = np.mean([row['shap_values'] for _, row in high_performers.iterrows()], axis=0)
+        low_perf_shap = np.mean([row['shap_values'] for _, row in low_performers.iterrows()], axis=0)
+
+        # Find features with biggest difference
+        shap_diff = high_perf_shap - low_perf_shap
+        top_diff_indices = np.argsort(np.abs(shap_diff))[-n_top_features:][::-1]
+
+        # Create comparison bar plot
+        y_pos = np.arange(n_top_features)
+        width = 0.35
+
+        high_vals = high_perf_shap[top_diff_indices]
+        low_vals = low_perf_shap[top_diff_indices]
+        feature_labels = [feature_names[i] for i in top_diff_indices]
+
+        bars1 = ax2.barh(y_pos - width/2, high_vals, width,
+                        label=f'High Performers (AUC ≥ {median_auc:.3f})',
+                        color='green', alpha=0.7)
+        bars2 = ax2.barh(y_pos + width/2, low_vals, width,
+                        label=f'Low Performers (AUC < {median_auc:.3f})',
+                        color='red', alpha=0.7)
+
+        ax2.set_yticks(y_pos)
+        ax2.set_yticklabels(feature_labels, fontsize=10)
+        ax2.set_xlabel('Mean Absolute SHAP Value', fontsize=12)
+        ax2.set_title(f'Top {n_top_features} Features Distinguishing Performance\n'
+                     'Which features do high/low performers value differently?',
+                     fontsize=13, fontweight='bold')
+        ax2.grid(axis='x', alpha=0.3)
+        ax2.legend(loc='lower right', fontsize=9)
+        ax2.invert_yaxis()
+    else:
+        ax2.text(0.5, 0.5, 'No performance metrics available',
+                ha='center', va='center', fontsize=12)
+
     plt.tight_layout()
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
 
-    print(f"✓ SHAP consistency plot saved to {save_path}")
+    print(f"✓ SHAP consistency-performance plot saved to {save_path}")
+
+    # Print summary statistics
+    if not merged_df['test_auc'].isna().all():
+        valid_mask = ~merged_df['test_auc'].isna()
+        corr = merged_df.loc[valid_mask, 'deviation'].corr(
+               merged_df.loc[valid_mask, 'test_auc'])
+        print(f"  Correlation (Deviation vs AUC): {corr:.3f}")
+        if corr < -0.3:
+            print("  → Models consistent with consensus perform BETTER")
+        elif corr > 0.3:
+            print("  → Models deviating from consensus perform BETTER")
+        else:
+            print("  → Weak/no relationship between consistency and performance")
 
 
 def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save_path):
@@ -950,11 +1067,11 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     # =========================================================================
     # PLOT 1: AUC vs SHAP Correlation (Both scatter plots)
     # =========================================================================
-    fig1 = plt.figure(figsize=(12, 10))
-    gs1 = fig1.add_gridspec(2, 1, hspace=0.3)
+    # Create single plot figure
+    fig1 = plt.figure(figsize=(10, 6))
+    ax1 = fig1.add_subplot(111)  # Single subplot
 
-    # Subplot 1: AUC vs MAD
-    ax1 = fig1.add_subplot(gs1[0, 0])
+    # AUC vs MAD scatter plot
     scatter1 = ax1.scatter(merged_df['test_auc'], merged_df['mad'],
                           c='steelblue',
                           s=100, alpha=0.6, edgecolors='black', linewidth=0.5)
@@ -969,34 +1086,116 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     corr1 = merged_df['test_auc'].corr(merged_df['mad'])
     ax1.set_xlabel('Test AUC', fontsize=12)
     ax1.set_ylabel('Mean Absolute Deviation', fontsize=12)
-    ax1.set_title(f'AUC vs SHAP Deviation (MAD)\nCorrelation: {corr1:.3f}',
+    ax1.set_title(f'AUC vs SHAP Deviation\nCorrelation: {corr1:.3f}',
                   fontsize=14, fontweight='bold')
     ax1.grid(True, alpha=0.3)
     ax1.legend()
-
-    # Subplot 2: AUC vs RMSD
-    ax2 = fig1.add_subplot(gs1[1, 0])
-    scatter2 = ax2.scatter(merged_df['test_auc'], merged_df['rmsd'],
-                          c='steelblue',
-                          s=100, alpha=0.6, edgecolors='black', linewidth=0.5)
-
-    z2 = np.polyfit(merged_df['test_auc'], merged_df['rmsd'], 1)
-    p2 = np.poly1d(z2)
-    ax2.plot(x_trend, p2(x_trend), "r--", alpha=0.8, linewidth=2, label='Trend line')
-
-    corr2 = merged_df['test_auc'].corr(merged_df['rmsd'])
-    ax2.set_xlabel('Test AUC', fontsize=12)
-    ax2.set_ylabel('Root Mean Squared Deviation', fontsize=12)
-    ax2.set_title(f'AUC vs SHAP Deviation (RMSD)\nCorrelation: {corr2:.3f}',
-                  fontsize=14, fontweight='bold')
-    ax2.grid(True, alpha=0.3)
-    ax2.legend()
 
     correlation_save_path = os.path.join(base_dir, 'auc_vs_shap_correlation.pdf')
     plt.tight_layout()
     plt.savefig(correlation_save_path, dpi=300, bbox_inches='tight')
     plt.close()
     print(f"✓ AUC vs SHAP correlation plot saved to {correlation_save_path}")
+
+    # =========================================================================
+    # PLOT 1b: Fine-grained Sample-Level Correlation
+    # =========================================================================
+    # Calculate per-sample deviations and prediction confidence
+    sample_level_data = []
+
+    # Check if labels and probabilities are available
+    has_data = all('test_labels' in result and 'test_probabilities' in result
+                   for result in all_shap_results)
+
+    if has_data:
+        # Calculate per-sample deviations and confidence error
+        for i, result in enumerate(all_shap_results):
+            # Get SHAP values, probabilities, and labels for this split
+            shap_values = result['shap_values_test']
+            probabilities = result.get('test_probabilities', None)
+            labels = result.get('test_labels', None)
+
+            if probabilities is None or labels is None:
+                continue
+
+            # Convert labels to numpy if needed
+            if hasattr(labels, 'values'):
+                labels = labels.values
+
+            # Calculate per-sample deviation from split mean (not global mean)
+            split_mean = np.abs(shap_values).mean(axis=0)
+            abs_shap = np.abs(shap_values)
+
+            for j in range(len(shap_values)):
+                # Calculate MAD for this sample from split mean
+                sample_mad = np.abs(abs_shap[j] - split_mean).mean()
+
+                # Calculate prediction confidence: 1 - |probability - actual_label|
+                # High value (close to 1) = confident and correct
+                # Low value (close to 0) = confident but wrong
+                prob_error = np.abs(probabilities[j] - labels[j])
+                confidence = 1 - prob_error
+
+                sample_level_data.append({
+                    'split': result['split'],
+                    'sample_idx': j,
+                    'mad': sample_mad,
+                    'confidence': confidence
+                })
+
+    if len(sample_level_data) > 0:
+        sample_df = pd.DataFrame(sample_level_data)
+
+        # Create fine-grained scatter plot
+        fig1b = plt.figure(figsize=(10, 6))
+        ax1b = fig1b.add_subplot(111)
+
+        # Color by confidence (gradient from red=low to green=high)
+        scatter1b = ax1b.scatter(sample_df['mad'], sample_df['confidence'],
+                                c=sample_df['confidence'], cmap='RdYlGn',
+                                s=30, alpha=0.5, edgecolors='none', vmin=0, vmax=1)
+
+        # Add colorbar
+        cbar = plt.colorbar(scatter1b, ax=ax1b)
+        cbar.set_label('Prediction Confidence', fontsize=10)
+
+        # Add trend line - Calculate mean confidence per MAD bin
+        sample_df_sorted = sample_df.sort_values('mad')
+        window_size = max(10, len(sample_df) // 20)
+        mad_bins = []
+        conf_bins = []
+
+        for i in range(0, len(sample_df_sorted) - window_size, window_size // 2):
+            window = sample_df_sorted.iloc[i:i+window_size]
+            mad_bins.append(window['mad'].mean())
+            conf_bins.append(window['confidence'].mean())
+
+        if len(mad_bins) > 1:
+            ax1b.plot(mad_bins, conf_bins, 'b-', linewidth=2, alpha=0.8, label='Moving average')
+
+        # Calculate correlation
+        corr_fine = sample_df['mad'].corr(sample_df['confidence'])
+
+        ax1b.set_xlabel('Sample MAD from Split Mean', fontsize=12)
+        ax1b.set_ylabel('Prediction Confidence (1 - |prob - label|)', fontsize=12)
+        ax1b.set_title(f'Fine-Grained: Sample-Level Confidence vs SHAP Deviation\nCorrelation: {corr_fine:.3f}',
+                      fontsize=14, fontweight='bold')
+        ax1b.set_ylim(-0.05, 1.05)
+        ax1b.grid(True, alpha=0.3)
+
+        if len(mad_bins) > 1:
+            ax1b.legend(loc='best')
+
+        correlation_fine_save_path = os.path.join(base_dir, 'auc_vs_shap_correlation_fine.pdf')
+        plt.tight_layout()
+        plt.savefig(correlation_fine_save_path, dpi=300, bbox_inches='tight')
+        plt.close()
+        print(f"✓ Fine-grained correlation plot saved to {correlation_fine_save_path}")
+        print(f"  Sample-level correlation (MAD vs Confidence): {corr_fine:.3f}")
+    elif has_data:
+        print("  ⚠ Skipping fine-grained plot: no valid sample data collected")
+    else:
+        print("  ⚠ Skipping fine-grained plot: test labels/probabilities not available in SHAP results")
 
     # =========================================================================
     # PLOT 2: AUC Quartiles Distribution
@@ -1033,7 +1232,7 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     ax4.axvline(np.mean(sample_deviations), color='red', linestyle='--', linewidth=2, label=f'Mean: {np.mean(sample_deviations):.4f}')
     ax4.axvline(np.median(sample_deviations), color='orange', linestyle='--', linewidth=2, label=f'Median: {np.median(sample_deviations):.4f}')
 
-    ax4.set_xlabel('Per-Sample Deviation from Global Median', fontsize=12)
+    ax4.set_xlabel('Per-Sample Deviation from Global Mean', fontsize=12)
     ax4.set_ylabel('Frequency', fontsize=12)
     ax4.set_title('Distribution of Sample-wise SHAP Deviations',
                   fontsize=14, fontweight='bold')
@@ -1047,7 +1246,9 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     print(f"✓ Sample deviation distribution plot saved to {distribution_save_path}")
 
     print(f"  Correlation (AUC vs MAD): {corr1:.3f}")
-    print(f"  Correlation (AUC vs RMSD): {corr2:.3f}")
+
+    # Calculate RMSD correlation for return value (even though not plotted)
+    corr2 = merged_df['test_auc'].corr(merged_df['rmsd'])
 
     # Return summary statistics for further analysis
     return {
@@ -1086,7 +1287,7 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path,
         Feature names for SHAP value analysis
     """
     # Handle missing values in clustering_df
-    clustering_df_clean = clustering_df.dropna(subset=['score_combined'])
+    clustering_df_clean = clustering_df.dropna(subset=['bic_score'])
 
     if len(clustering_df_clean) == 0:
         print("Warning: No valid clustering data available")
@@ -1096,107 +1297,104 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path,
     import os
     base_dir = os.path.dirname(save_path)
     performance_save_path = os.path.join(base_dir, 'clustering_performance.pdf')
-    comparison_save_path = os.path.join(base_dir, 'clustering_pos_neg_comparison.pdf')
+    comparison_save_path = os.path.join(base_dir, 'clustering_train_test_comparison.pdf')
     subtype_save_path = os.path.join(base_dir, 'clustering_subtype_features.pdf')
 
     # =========================================================================
-    # PLOT 1: Performance Distribution (Single Combined Plot)
+    # PLOT 1: Performance Distribution (Train vs Test)
     # =========================================================================
     fig1 = plt.figure(figsize=(14, 6))
     gs1 = fig1.add_gridspec(1, 2, wspace=0.3, width_ratios=[1, 1.2])
 
-    # Subplot 1a: Box plots for all three categories
+    # Subplot 1a: Box plots for train and test
     ax1a = fig1.add_subplot(gs1[0, 0])
 
     # Prepare data
     clustering_data = pd.DataFrame({
-        'Positive': clustering_df_clean['score_positive'],
-        'Negative': clustering_df_clean['score_negative'],
-        'Combined': clustering_df_clean['score_combined']
+        'Training': clustering_df_clean['bic_score'],
+        'Test': clustering_df_clean['bic_test']
     })
 
     # Create box plots
-    bp = ax1a.boxplot([clustering_data['Positive'].dropna(),
-                        clustering_data['Negative'].dropna(),
-                        clustering_data['Combined'].dropna()],
-                       labels=['Positive', 'Negative', 'Combined'],
+    bp = ax1a.boxplot([clustering_data['Training'].dropna(),
+                        clustering_data['Test'].dropna()],
+                       labels=['Training', 'Test'],
                        patch_artist=True,
                        widths=0.6)
 
     # Color the boxes
-    colors = ['#2ecc71', '#e74c3c', '#3498db']
+    colors = ['#2ecc71', '#3498db']
     for patch, color in zip(bp['boxes'], colors):
         patch.set_facecolor(color)
         patch.set_alpha(0.7)
 
     # Add median annotations
-    medians = [np.median(clustering_data['Positive'].dropna()),
-               np.median(clustering_data['Negative'].dropna()),
-               np.median(clustering_data['Combined'].dropna())]
+    medians = [np.median(clustering_data['Training'].dropna()),
+               np.median(clustering_data['Test'].dropna())]
 
     for i, median in enumerate(medians):
         ax1a.text(i + 1, median, f'{median:.3f}',
                   ha='center', va='bottom', fontweight='bold', fontsize=9)
 
-    ax1a.set_ylabel('BIC Score', fontsize=12)
-    ax1a.set_title('BIC Score Distribution by Sample Type',
+    ax1a.set_ylabel('BIC Score (Positive Samples)', fontsize=12)
+    ax1a.set_title('BIC Score Distribution: Train vs Test',
                    fontsize=13, fontweight='bold')
     ax1a.grid(True, alpha=0.3, axis='y')
 
-    # Subplot 1b: Histogram of combined scores
+    # Subplot 1b: Histogram of training scores
     ax1b = fig1.add_subplot(gs1[0, 1])
 
-    n, bins, patches = ax1b.hist(clustering_df_clean['score_combined'],
-                                  bins=15, alpha=0.7, color='#3498db',
+    n, bins, patches = ax1b.hist(clustering_df_clean['bic_score'],
+                                  bins=15, alpha=0.7, color='#2ecc71',
                                   edgecolor='black', linewidth=1.2)
 
     # Add median and mean lines
-    median_combined = np.median(clustering_df_clean['score_combined'])
-    mean_combined = clustering_df_clean['score_combined'].mean()
+    median_train = np.median(clustering_df_clean['bic_score'])
+    mean_train = clustering_df_clean['bic_score'].mean()
 
-    ax1b.axvline(median_combined, color='red', linestyle='--', linewidth=2,
-                 label=f'Median: {median_combined:.3f}')
-    ax1b.axvline(mean_combined, color='orange', linestyle='--', linewidth=2,
-                 label=f'Mean: {mean_combined:.3f}')
+    ax1b.axvline(median_train, color='red', linestyle='--', linewidth=2,
+                 label=f'Median: {median_train:.3f}')
+    ax1b.axvline(mean_train, color='orange', linestyle='--', linewidth=2,
+                 label=f'Mean: {mean_train:.3f}')
 
-    ax1b.set_xlabel('Combined BIC Score', fontsize=12)
+    ax1b.set_xlabel('Training BIC Score', fontsize=12)
     ax1b.set_ylabel('Number of Splits', fontsize=12)
-    ax1b.set_title('Combined Score Distribution Across Splits',
+    ax1b.set_title('Training BIC Distribution Across Splits',
                    fontsize=13, fontweight='bold')
     ax1b.legend(fontsize=10)
     ax1b.grid(True, alpha=0.3, axis='y')
 
-    plt.suptitle('Clustering Performance Overview', fontsize=15, fontweight='bold', y=1.02)
+    plt.suptitle('Clustering Performance Overview (Positive Samples Only)', fontsize=15, fontweight='bold', y=1.02)
     plt.tight_layout()
     plt.savefig(performance_save_path, dpi=300, bbox_inches='tight')
     plt.close()
     print(f"✓ Clustering performance plot saved to {performance_save_path}")
 
     # =========================================================================
-    # PLOT 2: Positive vs Negative Comparison
+    # PLOT 2: Train vs Test Comparison
     # =========================================================================
     fig2 = plt.figure(figsize=(12, 6))
     ax2 = fig2.add_subplot(1, 1, 1)
 
-    # Scatter plot comparing positive vs negative scores
-    ax2.scatter(clustering_df_clean['score_positive'],
-                clustering_df_clean['score_negative'],
+    # Scatter plot comparing train vs test scores
+    ax2.scatter(clustering_df_clean['bic_score'],
+                clustering_df_clean['bic_test'],
                 s=100, alpha=0.6, c='steelblue', edgecolors='black', linewidth=0.5)
 
     # Add diagonal reference line (y=x)
-    min_val = min(clustering_df_clean['score_positive'].min(),
-                  clustering_df_clean['score_negative'].min())
-    max_val = max(clustering_df_clean['score_positive'].max(),
-                  clustering_df_clean['score_negative'].max())
+    min_val = min(clustering_df_clean['bic_score'].min(),
+                  clustering_df_clean['bic_test'].min())
+    max_val = max(clustering_df_clean['bic_score'].max(),
+                  clustering_df_clean['bic_test'].max())
     ax2.plot([min_val, max_val], [min_val, max_val], 'r--', linewidth=2,
              alpha=0.5, label='Equal Performance Line')
 
     # Calculate correlation
-    corr = clustering_df_clean['score_positive'].corr(clustering_df_clean['score_negative'])
+    corr = clustering_df_clean['bic_score'].corr(clustering_df_clean['bic_test'])
 
-    ax2.set_xlabel('Positive Samples BIC Score', fontsize=12)
-    ax2.set_ylabel('Negative Samples BIC Score', fontsize=12)
-    ax2.set_title(f'Positive vs Negative Sample Clustering Performance\nCorrelation: {corr:.3f}',
+    ax2.set_xlabel('Training BIC Score (Positive Samples)', fontsize=12)
+    ax2.set_ylabel('Test BIC Score (Positive Samples)', fontsize=12)
+    ax2.set_title(f'Train vs Test Clustering Performance\nCorrelation: {corr:.3f}',
                   fontsize=14, fontweight='bold')
     ax2.legend(fontsize=10)
     ax2.grid(True, alpha=0.3)
@@ -1205,7 +1403,7 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path,
     plt.tight_layout()
     plt.savefig(comparison_save_path, dpi=300, bbox_inches='tight')
     plt.close()
-    print(f"✓ Positive vs negative comparison plot saved to {comparison_save_path}")
+    print(f"✓ Train vs test comparison plot saved to {comparison_save_path}")
 
     # =========================================================================
     # PLOT 3: Subtype Feature Analysis (SHAP values per cluster)
@@ -1216,8 +1414,8 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path,
     else:
         print("  ⚠ Skipping subtype feature analysis (missing clustering/SHAP results)")
 
-    print(f"  Median clustering score: {median_combined:.4f}")
-    print(f"  Positive samples: {medians[0]:.4f}, Negative samples: {medians[1]:.4f}")
+    print(f"  Median training BIC score: {median_train:.4f}")
+    print(f"  Median test BIC score: {medians[1]:.4f}")
 
 
 def plot_cluster_subtype_features(clustering_results, shap_results, feature_names, save_path,
@@ -1248,7 +1446,12 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
             continue
 
         clusters = clust_res['clusters_test']
-        shap_values = shap_res['shap_values_test']
+        shap_values_all = shap_res['shap_values_test']
+        test_labels = shap_res['test_labels']
+
+        # Filter SHAP values for positive samples only (since clusters are positive-only)
+        positive_mask = test_labels == 1
+        shap_values_positive = shap_values_all[positive_mask]
 
         # Group SHAP values by cluster
         unique_clusters = np.unique(clusters)
@@ -1258,7 +1461,7 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
 
             # Get SHAP values for samples in this cluster
             cluster_mask = clusters == cluster_id
-            cluster_shaps = shap_values[cluster_mask]
+            cluster_shaps = shap_values_positive[cluster_mask]
 
             # Calculate mean absolute SHAP for this cluster
             mean_abs_shap = np.abs(cluster_shaps).mean(axis=0)
@@ -1272,6 +1475,17 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
     n_clusters = len(cluster_shap_data)
     fig = plt.figure(figsize=(14, 4 * n_clusters))
     gs = fig.add_gridspec(n_clusters, 1, hspace=0.4)
+
+    # Create cluster name mapping
+    cluster_names = {}
+    sorted_cluster_ids = sorted(cluster_shap_data.keys())
+    for idx, cid in enumerate(sorted_cluster_ids):
+        if idx == 0:
+            cluster_names[cid] = "Majority Cluster"
+        elif idx == 1:
+            cluster_names[cid] = "Minority Cluster"
+        else:
+            cluster_names[cid] = f"Cluster {cid}"
 
     for idx, (cluster_id, shap_arrays) in enumerate(sorted(cluster_shap_data.items())):
         ax = fig.add_subplot(gs[idx, 0])
@@ -1294,7 +1508,7 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
         ax.set_yticks(y_pos)
         ax.set_yticklabels(top_feature_names, fontsize=10)
         ax.set_xlabel('Mean Absolute SHAP Value', fontsize=11)
-        ax.set_title(f'Cluster {cluster_id}: Top {n_top_features} Distinguishing Features',
+        ax.set_title(f'{cluster_names[cluster_id]}: Top {n_top_features} Distinguishing Features',
                      fontsize=13, fontweight='bold')
         ax.grid(True, alpha=0.3, axis='x')
         ax.invert_yaxis()

@@ -125,6 +125,10 @@ def perform_shap_analysis(
     train_predictions = clf.predict(scaled_train_data)
     test_predictions = clf.predict(scaled_test_data)
 
+    # Get probability predictions for positive class (class 1)
+    train_probabilities = clf.predict_proba(scaled_train_data)[:, 1]
+    test_probabilities = clf.predict_proba(scaled_test_data)[:, 1]
+
     # Compute SHAP values
     if verbose:
         print("\nComputing SHAP values...")
@@ -273,6 +277,10 @@ def perform_shap_analysis(
         'scaled_test_data': scaled_test_data,
         'train_predictions': train_predictions,
         'test_predictions': test_predictions,
+        'train_probabilities': train_probabilities,
+        'test_probabilities': test_probabilities,
+        'train_labels': train_labels,
+        'test_labels': test_labels,
         'post_classification': post_classification_results
     }
 

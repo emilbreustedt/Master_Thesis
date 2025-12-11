@@ -46,7 +46,7 @@ def perform_clustering(
     verbose=True
 ):
     """
-    Perform GMM clustering on ALL SHAP values, then separate by positive/negative for visualization.
+    Perform GMM clustering on POSITIVE (pMCI) SHAP values only to identify subtypes.
 
     Parameters:
     -----------
@@ -78,11 +78,12 @@ def perform_clustering(
     Returns:
     --------
     dict : Dictionary containing:
-        - 'best_score': Best BIC score
+        - 'best_score': Best BIC score (on positive training samples)
         - 'best_gmm': Best GMM model
         - 'best_n_clusters': Optimal number of clusters
-        - 'clusters_train': Cluster assignments for all training data
-        - 'clusters_test': Cluster assignments for all test data
+        - 'clusters_train': Cluster assignments for positive training samples
+        - 'clusters_test': Cluster assignments for positive test samples
+        - 'bic_test': BIC score on positive test samples
     """
 
     if verbose:
@@ -103,11 +104,19 @@ def perform_clustering(
     os.makedirs(os.path.join(plots_dir, "clusters"), exist_ok=True)
 
     # ========================================
-    # 1. CLUSTER ON ALL TRAINING DATA
+    # 1. CLUSTER ON POSITIVE TRAINING DATA ONLY
     # ========================================
     if verbose:
-        print("\nClustering on all training data...")
+        print("\nClustering on positive (pMCI) training samples only...")
         print(f"Searching for optimal number of clusters using BIC...")
+
+    # Filter for positive samples only
+    shap_values_train_positive = shap_values_train[train_labels]
+
+    if verbose:
+        print(f"  Total training samples: {len(train_labels)}")
+        print(f"  Positive training samples: {len(shap_values_train_positive)}")
+        print(f"  Negative training samples: {len(train_labels) - len(shap_values_train_positive)}")
 
     best_score = np.inf  # BIC should be minimized
     best_gmm = None
@@ -117,9 +126,9 @@ def perform_clustering(
     # Search for optimal number of clusters (2-6) using BIC
     for n_clusters in range(2, 7):
         gmm = GaussianMixture(n_components=n_clusters, random_state=42)
-        gmm.fit(shap_values_train)  # ALL training data
+        gmm.fit(shap_values_train_positive)  # ONLY positive training data
 
-        bic = gmm.bic(shap_values_train)
+        bic = gmm.bic(shap_values_train_positive)
         bic_scores.append(bic)
 
         # Track best configuration (lowest BIC)
@@ -133,6 +142,7 @@ def perform_clustering(
         print(f"  BIC Score: {best_score:.4f}")
         print(f"  Number of clusters: {best_n_clusters}")
         print(f"  Using all {shap_values_train.shape[1]} SHAP features")
+        print(f"  Clustering based on {len(shap_values_train_positive)} positive samples")
 
     # Plot single BIC elbow curve
     plot_bic_elbow(
@@ -144,32 +154,53 @@ def perform_clustering(
         print(f"  ✓ BIC elbow plot saved")
 
     # ========================================
-    # 2. ASSIGN CLUSTERS TO ALL SAMPLES
+    # 2. ASSIGN CLUSTERS TO POSITIVE SAMPLES ONLY
     # ========================================
-    clusters_train_all = best_gmm.predict(shap_values_train)
-    clusters_test_all = best_gmm.predict(shap_values_test)
+    # Predict clusters only for positive samples
+    positive_train_clusters = best_gmm.predict(shap_values_train_positive)
 
-    # Create dynamic mapping for any number of clusters
-    gmm_to_subtype_mapping = {i: f"Cluster {i}" for i in range(best_n_clusters)}
+    # Filter test data for positive samples
+    shap_values_test_positive = shap_values_test[test_labels]
+    positive_test_clusters = best_gmm.predict(shap_values_test_positive)
+
+    # Relabel clusters so that cluster 0 is always the majority cluster
+    cluster_counts = Counter(positive_train_clusters)
+    sorted_clusters = sorted(cluster_counts.items(), key=lambda x: x[1], reverse=True)
+
+    # Create relabeling mapping: most frequent -> 0, second most frequent -> 1, etc.
+    relabel_mapping = {old_label: new_label for new_label, (old_label, _) in enumerate(sorted_clusters)}
+
+    # Apply relabeling to positive clusters
+    positive_train_clusters = np.array([relabel_mapping[c] for c in positive_train_clusters])
+    positive_test_clusters = np.array([relabel_mapping[c] for c in positive_test_clusters])
+
+    if verbose:
+        print(f"\nCluster assignments for positive samples (relabeled by size):")
+        for new_label in range(best_n_clusters):
+            count = np.sum(positive_train_clusters == new_label)
+            print(f"  Cluster {new_label}: {count} samples ({count/len(positive_train_clusters)*100:.1f}%)")
+
+    # Create mapping with meaningful names for 2-cluster case
+    if best_n_clusters == 2:
+        gmm_to_subtype_mapping = {0: "Majority Cluster", 1: "Minority Cluster"}
+    else:
+        gmm_to_subtype_mapping = {i: f"Cluster {i}" for i in range(best_n_clusters)}
 
     # ========================================
-    # 3. SEPARATE BY POSITIVE/NEGATIVE FOR FREQUENCY PLOTS
+    # 3. GENERATE FREQUENCY PLOTS FOR POSITIVE SAMPLES
     # ========================================
     shap_idx = np.arange(shap_values_train.shape[1])  # All SHAP features
 
-    # POSITIVE samples
+    # POSITIVE samples only (since we clustered on positive samples)
     if verbose:
         print("\nGenerating frequency plots for positive samples...")
 
-    positive_train_clusters = clusters_train_all[train_labels]
-    positive_test_clusters = clusters_test_all[test_labels]
-
-    # Confusion matrix pairs for positive
+    # Confusion matrix pairs for positive samples: TP and FP
     confusion_matrix_pairs_positive = [((1, 1), 'TP'), ((1, 0), 'FP')]
 
     _create_frequency_plots(
-        clusters_train_all, positive_train_clusters,
-        clusters_test_all, positive_test_clusters,
+        positive_train_clusters, positive_train_clusters,
+        positive_test_clusters, positive_test_clusters,
         train_labels, test_labels,
         confusion_matrix_pairs_positive,
         scaled_train_data, scaled_test_data,
@@ -178,79 +209,38 @@ def perform_clustering(
         best_gmm, gmm_to_subtype_mapping,
         shap_idx, plots_dir,
         sample_type='positive',
-        label_name='Positive',
-        verbose=verbose
-    )
-
-    # NEGATIVE samples
-    if verbose:
-        print("\nGenerating frequency plots for negative samples...")
-
-    negative_train_clusters = clusters_train_all[~train_labels]
-    negative_test_clusters = clusters_test_all[~test_labels]
-
-    # Confusion matrix pairs for negative
-    confusion_matrix_pairs_negative = [((0, 0), 'TN'), ((0, 1), 'FN')]
-
-    _create_frequency_plots(
-        clusters_train_all, negative_train_clusters,
-        clusters_test_all, negative_test_clusters,
-        train_labels, test_labels,
-        confusion_matrix_pairs_negative,
-        scaled_train_data, scaled_test_data,
-        shap_values_train, shap_values_test,
-        train_predictions, test_predictions,
-        best_gmm, gmm_to_subtype_mapping,
-        shap_idx, plots_dir,
-        sample_type='negative',
-        label_name='Negative',
+        label_name='Positive (pMCI)',
         verbose=verbose
     )
 
     # ========================================
-    # 4. CALCULATE BIC SCORES PER SAMPLE GROUP
+    # 4. CALCULATE BIC SCORES FOR POSITIVE SAMPLES
     # ========================================
-    # Calculate BIC for positive samples (test set)
-    shap_values_test_positive = shap_values_test[test_labels]
+    # Calculate BIC for positive test samples
     if len(shap_values_test_positive) > best_n_clusters:
-        bic_positive = best_gmm.bic(shap_values_test_positive)
+        bic_test_positive = best_gmm.bic(shap_values_test_positive)
     else:
-        bic_positive = np.nan
+        bic_test_positive = np.nan
         if verbose:
-            print(f"\nWarning: Not enough positive samples ({len(shap_values_test_positive)}) to calculate BIC")
-
-    # Calculate BIC for negative samples (test set)
-    shap_values_test_negative = shap_values_test[~test_labels]
-    if len(shap_values_test_negative) > best_n_clusters:
-        bic_negative = best_gmm.bic(shap_values_test_negative)
-    else:
-        bic_negative = np.nan
-        if verbose:
-            print(f"\nWarning: Not enough negative samples ({len(shap_values_test_negative)}) to calculate BIC")
-
-    # Calculate BIC for all test samples (combined)
-    bic_combined = best_gmm.bic(shap_values_test)
+            print(f"\nWarning: Not enough positive test samples ({len(shap_values_test_positive)}) to calculate BIC")
 
     if verbose:
         print("\n" + "="*60)
         print("BIC Scores (Lower is Better)")
         print("="*60)
-        print(f"Positive samples: {bic_positive:.4f}")
-        print(f"Negative samples: {bic_negative:.4f}")
-        print(f"Combined samples: {bic_combined:.4f}")
+        print(f"Training positive samples: {best_score:.4f}")
+        print(f"Test positive samples: {bic_test_positive:.4f}")
         print("\n" + "="*60)
-        print("Clustering Analysis Complete")
+        print("Clustering Analysis Complete (Positive Samples Only)")
         print("="*60)
 
     return {
         'best_score': best_score,
         'best_gmm': best_gmm,
         'best_n_clusters': best_n_clusters,
-        'clusters_train': clusters_train_all,
-        'clusters_test': clusters_test_all,
-        'bic_positive': bic_positive,
-        'bic_negative': bic_negative,
-        'bic_combined': bic_combined
+        'clusters_train': positive_train_clusters,
+        'clusters_test': positive_test_clusters,
+        'bic_test': bic_test_positive
     }
 
 

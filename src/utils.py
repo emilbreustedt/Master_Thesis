@@ -22,7 +22,17 @@ from lime.lime_tabular import LimeTabularExplainer
 
 # Setting up the plot config
 def setup_plot():
+    # Set seaborn style first (before font settings)
     sns.set(font_scale=1.4)
+
+    # Enable LaTeX-style font rendering using mathtext (no LaTeX installation needed)
+    # These MUST come after sns.set() to avoid being overridden
+    plt.rcParams['text.usetex'] = False  # Don't require full LaTeX
+    plt.rcParams['mathtext.fontset'] = 'cm'  # Use Computer Modern for math
+    plt.rcParams['font.family'] = 'serif'
+    plt.rcParams['font.serif'] = ['DejaVu Serif', 'cmr10', 'Computer Modern Roman']
+
+    # Grid and other settings
     plt.rcParams["axes.grid.axis"] = "y"
     plt.rcParams["axes.grid"] = True
     plt.rcParams["legend.fontsize"] = 14
