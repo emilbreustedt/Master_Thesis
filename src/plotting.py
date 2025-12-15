@@ -13,8 +13,19 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
+from matplotlib.patches import Polygon
 import seaborn as sns
 import shap
+from scipy import stats
+
+# Nilearn imports (for brain visualization)
+try:
+    from nilearn import plotting as niplot
+    from nilearn import datasets
+    NILEARN_AVAILABLE = True
+except ImportError:
+    NILEARN_AVAILABLE = False
+    print("Warning: nilearn not installed. Brain visualization will not be available.")
 
 
 # ============================================================================
@@ -446,337 +457,9 @@ def plot_model_performance_violinplots(metrics_df, save_path,
 # 2. GLOBAL LIME ANALYSIS PLOTTING FUNCTIONS
 # ============================================================================
 
-def plot_global_lime_analysis(all_lime_results, save_path):
-    """
-    Plot comprehensive analysis of global LIME results across all splits.
-
-    Visualizes feature importance consistency, LIME quality metrics, and runtime
-    performance across different models and splits.
-
-    Creates two separate plots:
-    - global.pdf: LR coefficients and tree model feature importances
-    - lime.pdf: LIME quality metrics and runtime
-
-    Parameters:
-    -----------
-    all_lime_results : list of dict
-        List of LIME result dictionaries, each containing:
-        - 'lr_coefficients': Dict with coefficients and feature names
-        - 'tree_feature_importance': List of tree model feature importances
-        - 'lime_explanations': List of LIME explanations per model
-        - 'lime_metrics': List of quality metrics per model
-        - 'runtime_metrics': List of runtime per model
-        - 'split': split name
-    save_path : str
-        Full path to save the figure (will be used to derive global.pdf and lime.pdf)
-    """
-    if len(all_lime_results) == 0:
-        print("Warning: No LIME results provided for global analysis plot")
-        return
-
-    # Extract feature names from first result
-    feature_names = all_lime_results[0]['lr_coefficients']['feature_names']
-    n_features = len(feature_names)
-
-    # Step 1: Aggregate LR coefficients across splits
-    all_lr_coefs = []
-    for result in all_lime_results:
-        coefs = result['lr_coefficients']['coefficients']
-        all_lr_coefs.append(np.abs(coefs))
-
-    all_lr_coefs = np.array(all_lr_coefs)
-    median_lr_coefs = np.median(all_lr_coefs, axis=0)
-    std_lr_coefs = all_lr_coefs.std(axis=0)
-
-    # Step 2: Aggregate LIME quality metrics
-    lime_quality_data = []
-    for result in all_lime_results:
-        for metric in result['lime_metrics']:
-            lime_quality_data.append({
-                'split': result['split'],
-                'model': metric['model_name'],
-                'class_diff': metric['class_diff']
-            })
-
-    lime_quality_df = pd.DataFrame(lime_quality_data)
-
-    # Step 3: Aggregate runtime metrics
-    runtime_data = []
-    for result in all_lime_results:
-        for runtime in result['runtime_metrics']:
-            runtime_data.append({
-                'split': result['split'],
-                'model': runtime['model_name'],
-                'time': runtime['time']
-            })
-
-    runtime_df = pd.DataFrame(runtime_data)
-
-    # Step 4: Aggregate tree feature importances
-    tree_importance_by_model = {}
-    for result in all_lime_results:
-        for tree in result['tree_feature_importance']:
-            model_name = tree['model_name']
-            if model_name not in tree_importance_by_model:
-                tree_importance_by_model[model_name] = []
-            tree_importance_by_model[model_name].append(tree['feature_importance'])
-
-    # Calculate median across splits for each tree model
-    median_tree_importance = {}
-    for model_name, importances in tree_importance_by_model.items():
-        median_tree_importance[model_name] = np.median(np.array(importances), axis=0)
-
-    # Determine save paths for the separate plots
-    import os
-    base_dir = os.path.dirname(save_path)
-    global_log_save_path = os.path.join(base_dir, 'global_log.pdf')
-    global_trees_save_path = os.path.join(base_dir, 'global_trees.pdf')
-    lime_save_path = os.path.join(base_dir, 'lime.pdf')
-
-    # =========================================================================
-    # PLOT 1: Logistic Regression Coefficients
-    # =========================================================================
-    fig1 = plt.figure(figsize=(12, 6))
-
-    # Top LR coefficients (median across splits)
-    ax1 = fig1.add_subplot(1, 1, 1)
-
-    # Get top 15 features by median absolute coefficient
-    top_lr_indices = np.argsort(median_lr_coefs)[-15:][::-1]
-    top_lr_names = [feature_names[i] for i in top_lr_indices]
-    top_lr_medians = median_lr_coefs[top_lr_indices]
-    top_lr_stds = std_lr_coefs[top_lr_indices]
-
-    y_pos = np.arange(len(top_lr_names))
-    bars = ax1.barh(y_pos, top_lr_medians, xerr=top_lr_stds,
-                    color='steelblue', alpha=0.8, ecolor='black', capsize=3)
-    ax1.set_yticks(y_pos)
-    ax1.set_yticklabels(top_lr_names, fontsize=10)
-    ax1.set_xlabel('Median Absolute Coefficient', fontsize=12)
-    ax1.set_title('Logistic Regression: Top 15 Feature Coefficients\n(Median ± Std across splits)',
-                  fontsize=14, fontweight='bold')
-    ax1.grid(axis='x', alpha=0.3)
-    ax1.invert_yaxis()
-
-    plt.tight_layout()
-    plt.savefig(global_log_save_path, dpi=300, bbox_inches='tight')
-    plt.close()
-    print(f"✓ Logistic regression plot saved to {global_log_save_path}")
-
-    # =========================================================================
-    # PLOT 2: Tree Model Feature Importance
-    # =========================================================================
-    fig2 = plt.figure(figsize=(12, 6))
-
-    # Tree model feature importance comparison
-    ax2 = fig2.add_subplot(1, 1, 1)
-
-    # Get top 10 features by median importance across all tree models
-    all_tree_importances = np.array(list(median_tree_importance.values()))
-    median_importance = np.median(all_tree_importances, axis=0)
-    top_tree_indices = np.argsort(median_importance)[-10:][::-1]
-    top_tree_names = [feature_names[i] for i in top_tree_indices]
-
-    # Plot grouped bars for each tree model
-    n_models = len(median_tree_importance)
-    width = 0.8 / n_models
-    x_pos = np.arange(len(top_tree_names))
-
-    colors = ['#3498db', '#e74c3c', '#2ecc71']
-    for i, (model_name, importances) in enumerate(median_tree_importance.items()):
-        offset = (i - n_models/2 + 0.5) * width
-        top_importances = importances[top_tree_indices]
-        ax2.barh(x_pos + offset, top_importances, width,
-                label=model_name, alpha=0.8, color=colors[i % len(colors)])
-
-    ax2.set_yticks(x_pos)
-    ax2.set_yticklabels(top_tree_names, fontsize=10)
-    ax2.set_xlabel('Feature Importance', fontsize=12)
-    ax2.set_title('Tree Models: Top 10 Feature Importances\n(Median across splits)',
-                  fontsize=14, fontweight='bold')
-    ax2.legend(loc='lower right', fontsize=9)
-    ax2.grid(axis='x', alpha=0.3)
-    ax2.invert_yaxis()
-
-    plt.tight_layout()
-    plt.savefig(global_trees_save_path, dpi=300, bbox_inches='tight')
-    plt.close()
-    print(f"✓ Tree models plot saved to {global_trees_save_path}")
-
-    # =========================================================================
-    # PLOT 3: LIME-specific Analysis (Quality + Runtime)
-    # =========================================================================
-    fig3 = plt.figure(figsize=(12, 12))
-    gs3 = fig3.add_gridspec(2, 1, hspace=0.3, wspace=0.3)
-
-    # Subplot 1: LIME quality metrics (class difference) by model
-    ax3 = fig3.add_subplot(gs3[0, 0])
-
-    model_order = lime_quality_df.groupby('model')['class_diff'].median().sort_values().index
-    lime_quality_df['model'] = pd.Categorical(lime_quality_df['model'],
-                                               categories=model_order, ordered=True)
-
-    lime_quality_df.boxplot(column='class_diff', by='model', ax=ax3, rot=45)
-    ax3.set_xlabel('Model', fontsize=12)
-    ax3.set_ylabel('|LIME - Actual| Prediction Difference', fontsize=12)
-    ax3.set_title('LIME Quality: Prediction Difference Across Models\n(Lower = Better)',
-                  fontsize=14, fontweight='bold')
-    plt.suptitle('')  # Remove automatic title
-    ax3.grid(True, alpha=0.3, axis='y')
-    ax3.axhline(y=0, color='green', linestyle='--', linewidth=2, alpha=0.5,
-                label='Perfect match')
-
-    # Subplot 2: Runtime comparison across models
-    ax4 = fig3.add_subplot(gs3[1, 0])
-
-    model_runtime = runtime_df.groupby('model')['time'].agg(['median', 'std']).sort_values('median')
-
-    y_pos = np.arange(len(model_runtime))
-    bars = ax4.barh(y_pos, model_runtime['median'], xerr=model_runtime['std'],
-                    color='coral', alpha=0.8, ecolor='black', capsize=3)
-    ax4.set_yticks(y_pos)
-    ax4.set_yticklabels(model_runtime.index, fontsize=10)
-    ax4.set_xlabel('Runtime (seconds)', fontsize=12)
-    ax4.set_title('LIME Explanation Runtime by Model\n(Median ± Std across splits)',
-                  fontsize=14, fontweight='bold')
-    ax4.grid(axis='x', alpha=0.3)
-    ax4.invert_yaxis()
-
-    plt.savefig(lime_save_path, dpi=300, bbox_inches='tight')
-    plt.close()
-    print(f"✓ LIME analysis plot saved to {lime_save_path}")
-
-    print(f"  Median LIME quality (class diff): {lime_quality_df['class_diff'].median():.4f}")
-    print(f"  Median runtime: {runtime_df['time'].median():.2f}s")
-
-    return {
-        'lime_quality_df': lime_quality_df,
-        'runtime_df': runtime_df,
-        'median_lr_coefs': median_lr_coefs,
-        'feature_names': feature_names
-    }
-
-
 # ============================================================================
 # 3. SHAP ANALYSIS PLOTTING FUNCTIONS
 # ============================================================================
-
-def plot_shap_value_comparison(all_shap_results, feature_names, save_path, n_top_features=10):
-    """
-    Plot heatmaps comparing SHAP values across different splits and models.
-    Shows mean absolute SHAP values and their standard deviation for top features.
-
-    Parameters:
-    -----------
-    all_shap_results : list of dict
-        List of SHAP result dictionaries, each containing:
-        - 'shap_values_test': SHAP values for test set
-        - 'split': split name
-        - 'model': model name
-    feature_names : list or pd.Index
-        Names of all features
-    save_path : str
-        Full path to save the figure
-    n_top_features : int
-        Number of top features to display (default: 10)
-    """
-    if len(all_shap_results) == 0:
-        print("Warning: No SHAP results provided for comparison plot")
-        return
-
-    # Collect SHAP values across all splits
-    all_mean_shap_abs = []  # For sorting
-    all_mean_shap_signed = []  # For heatmap display
-    splits = []
-    models = []
-
-    for result in all_shap_results:
-        # Calculate mean absolute SHAP values for sorting
-        mean_abs_shap = np.abs(result['shap_values_test']).mean(axis=0)
-        all_mean_shap_abs.append(mean_abs_shap)
-
-        # Calculate mean signed SHAP values for display
-        mean_signed_shap = result['shap_values_test'].mean(axis=0)
-        all_mean_shap_signed.append(mean_signed_shap)
-
-        splits.append(result['split'])
-        models.append(result['model'])
-
-    # Convert to numpy arrays (splits x features)
-    all_mean_shap_abs = np.array(all_mean_shap_abs)
-    all_mean_shap_signed = np.array(all_mean_shap_signed)
-
-    # Calculate overall mean and std across all splits for each feature (for bar chart)
-    overall_mean = np.mean(all_mean_shap_abs, axis=0)
-    overall_std = all_mean_shap_abs.std(axis=0)
-
-    # Get top N features by mean absolute importance
-    top_feature_indices = np.argsort(overall_mean)[-n_top_features:][::-1]
-    top_feature_names = [feature_names[i] for i in top_feature_indices]
-
-    # Determine save paths
-    import os
-    base_dir = os.path.dirname(save_path)
-    heat_save_path = os.path.join(base_dir, 'shap_value_comparison_heat.pdf')
-    bar_save_path = os.path.join(base_dir, 'shap_value_comparison.pdf')
-
-    # =========================================================================
-    # PLOT 1: Heatmap (Absolute SHAP values)
-    # =========================================================================
-    fig1 = plt.figure(figsize=(12, 8))
-    ax1 = fig1.add_subplot(1, 1, 1)
-
-    # Use absolute SHAP values for the heatmap
-    shap_matrix_abs = all_mean_shap_abs[:, top_feature_indices]
-
-    # Use sequential colormap for absolute values
-    max_val = shap_matrix_abs.max()
-    im1 = ax1.imshow(shap_matrix_abs.T, aspect='auto', cmap='Oranges',
-                     interpolation='nearest', vmin=0, vmax=max_val)
-    ax1.set_yticks(range(n_top_features))
-    ax1.set_yticklabels(top_feature_names, fontsize=10)
-    ax1.set_ylabel('Feature', fontsize=12)
-    ax1.set_title(f'Mean Absolute SHAP Values Across Splits\n(Top {n_top_features} Features by Absolute Importance)',
-                  fontsize=14, fontweight='bold')
-
-    # Add colorbar
-    cbar1 = plt.colorbar(im1, ax=ax1)
-    cbar1.set_label('Mean Absolute SHAP Value', fontsize=11)
-
-    # Remove x-axis labels and ticks
-    ax1.set_xticks([])
-    ax1.set_xlabel('')
-
-    plt.tight_layout()
-    plt.savefig(heat_save_path, dpi=300, bbox_inches='tight')
-    plt.close()
-    print(f"✓ SHAP heatmap saved to {heat_save_path}")
-
-    # =========================================================================
-    # PLOT 2: Bar Chart (Mean ± Std)
-    # =========================================================================
-    fig2 = plt.figure(figsize=(12, 8))
-    ax3 = fig2.add_subplot(1, 1, 1)
-
-    top_means = overall_mean[top_feature_indices]
-    top_stds = overall_std[top_feature_indices]
-
-    y_pos = np.arange(n_top_features)
-    ax3.barh(y_pos, top_means, xerr=top_stds, color='darkorange', alpha=0.7,
-             ecolor='black', capsize=5)
-    ax3.set_yticks(y_pos)
-    ax3.set_yticklabels(top_feature_names, fontsize=10)
-    ax3.set_xlabel('Mean Absolute SHAP Value', fontsize=12)
-    ax3.set_title(f'Mean ± Std of SHAP Values Across All Splits\n(Top {n_top_features} Features)',
-                  fontsize=14, fontweight='bold')
-    ax3.grid(axis='x', alpha=0.3)
-    ax3.invert_yaxis()
-
-    plt.tight_layout()
-    plt.savefig(bar_save_path, dpi=300, bbox_inches='tight')
-    plt.close()
-
-    print(f"✓ SHAP bar chart saved to {bar_save_path}")
 
 
 def plot_shap_feature_consistency(all_shap_results, metrics_df, feature_names, save_path, n_top_features=10):
@@ -1487,19 +1170,25 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
         else:
             cluster_names[cid] = f"Cluster {cid}"
 
+    # Calculate global max for consistent x-axis scaling
+    global_max = 0
+    cluster_data_cache = {}
+    for cluster_id, shap_arrays in cluster_shap_data.items():
+        mean_shap_per_cluster = np.mean(shap_arrays, axis=0)
+        top_indices = np.argsort(mean_shap_per_cluster)[-n_top_features:][::-1]
+        top_values = mean_shap_per_cluster[top_indices]
+        cluster_data_cache[cluster_id] = (top_indices, top_values)
+        global_max = max(global_max, top_values.max())
+
     for idx, (cluster_id, shap_arrays) in enumerate(sorted(cluster_shap_data.items())):
         ax = fig.add_subplot(gs[idx, 0])
 
-        # Average SHAP values across splits for this cluster
-        mean_shap_per_cluster = np.mean(shap_arrays, axis=0)
-
-        # Get top features
-        top_indices = np.argsort(mean_shap_per_cluster)[-n_top_features:][::-1]
+        # Retrieve cached data
+        top_indices, top_values = cluster_data_cache[cluster_id]
         top_feature_names = [feature_names[i] for i in top_indices]
-        top_values = mean_shap_per_cluster[top_indices]
 
         # Create horizontal bar chart
-        colors_gradient = plt.cm.YlOrRd(np.array(top_values) / top_values.max())
+        colors_gradient = plt.cm.YlOrRd(np.array(top_values) / global_max)
         y_pos = np.arange(len(top_feature_names))
 
         ax.barh(y_pos, top_values, color=colors_gradient, alpha=0.8,
@@ -1513,6 +1202,9 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
         ax.grid(True, alpha=0.3, axis='x')
         ax.invert_yaxis()
 
+        # Set consistent x-axis limits across all subplots
+        ax.set_xlim(0, global_max * 1.05)
+
     plt.suptitle('Subtype Analysis: Characteristic Features per Cluster',
                  fontsize=15, fontweight='bold')
     plt.tight_layout()
@@ -1520,6 +1212,359 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
     plt.close()
 
     print(f"✓ Cluster subtype analysis plot saved to {save_path}")
+
+
+def plot_cluster_brain_visualization(clustering_results, shap_results, feature_names, save_path):
+    """
+    Create 3D brain visualizations showing mean absolute SHAP values for each cluster.
+
+    Uses nilearn to visualize brain regions with SHAP importance mapped to anatomical locations.
+    Creates 2 subplots showing different clusters or different views of the same cluster.
+
+    Parameters:
+    -----------
+    clustering_results : list of dict
+        Clustering results from each split
+    shap_results : list of dict
+        SHAP results from each split
+    feature_names : list
+        Feature names (should contain brain region identifiers)
+    save_path : str
+        Path to save the figure
+
+    Note:
+    -----
+    Requires nilearn to be installed: pip install nilearn
+    """
+
+    print("  Creating brain visualizations for cluster subtypes...")
+
+    # Aggregate SHAP values by cluster across all splits
+    cluster_shap_data = {}
+
+    for clust_res, shap_res in zip(clustering_results, shap_results):
+        if 'clusters_test' not in clust_res or 'shap_values_test' not in shap_res:
+            continue
+
+        clusters = clust_res['clusters_test']
+        shap_values_all = shap_res['shap_values_test']
+        test_labels = shap_res['test_labels']
+
+        # Filter SHAP values for positive samples only
+        positive_mask = test_labels == 1
+        shap_values_positive = shap_values_all[positive_mask]
+
+        # Group SHAP values by cluster
+        unique_clusters = np.unique(clusters)
+        for cluster_id in unique_clusters:
+            if cluster_id not in cluster_shap_data:
+                cluster_shap_data[cluster_id] = []
+
+            # Get SHAP values for samples in this cluster
+            cluster_mask = clusters == cluster_id
+            cluster_shaps = shap_values_positive[cluster_mask]
+
+            # Calculate mean absolute SHAP for this cluster
+            mean_abs_shap = np.abs(cluster_shaps).mean(axis=0)
+            cluster_shap_data[cluster_id].append(mean_abs_shap)
+
+    if len(cluster_shap_data) == 0:
+        print("  Warning: No cluster data available for brain visualization")
+        return
+
+    # Calculate mean SHAP values across splits for each cluster
+    cluster_mean_shap = {}
+    for cluster_id, shap_arrays in cluster_shap_data.items():
+        cluster_mean_shap[cluster_id] = np.mean(shap_arrays, axis=0)
+
+    # Create brain region mapping from feature names
+    brain_regions = _map_features_to_brain_regions(feature_names, cluster_mean_shap)
+
+    if len(brain_regions) == 0:
+        print("  Warning: Could not map features to brain regions for visualization")
+        return
+
+    # Get sorted cluster IDs (largest to smallest)
+    sorted_cluster_ids = sorted(cluster_shap_data.keys())
+    n_clusters = min(len(sorted_cluster_ids), 2)  # Show max 2 clusters
+
+    # Create cluster names
+    cluster_names = {}
+    for idx, cid in enumerate(sorted_cluster_ids):
+        if idx == 0:
+            cluster_names[cid] = "Majority Cluster"
+        elif idx == 1:
+            cluster_names[cid] = "Minority Cluster"
+        else:
+            cluster_names[cid] = f"Cluster {cid}"
+
+    # Create overall figure to hold subplots
+    fig = plt.figure(figsize=(20, 8))
+
+    displays = []
+    for idx, cluster_id in enumerate(sorted_cluster_ids[:n_clusters]):
+        # Get SHAP values for this cluster
+        shap_values = cluster_mean_shap[cluster_id]
+
+        # Prepare data for nilearn
+        coords = []
+        node_values = []
+
+        for i, feature in enumerate(feature_names):
+            if feature in brain_regions:
+                coords.append(brain_regions[feature])
+                node_values.append(shap_values[i])
+
+        if len(coords) == 0:
+            print(f"  Warning: No brain regions mapped for {cluster_names[cluster_id]}")
+            continue
+
+        # Convert to numpy arrays
+        coords = np.array(coords)
+        node_values = np.array(node_values)
+
+        # Normalize node values for sizing (0 to max)
+        if node_values.max() > 0:
+            node_values_norm = node_values / node_values.max()
+        else:
+            node_values_norm = node_values
+
+        # Create glass brain plot with markers
+        # Use subplot positioning
+        ax_position = (1, n_clusters, idx + 1)
+
+        display = niplot.plot_glass_brain(
+            None,  # No stat map, just markers
+            threshold=0,
+            colorbar=False,
+            plot_abs=False,
+            display_mode='lyrz',  # Left, Y, Right, Z views
+            title=f'{cluster_names[cluster_id]}',
+            figure=fig,
+            subplot=ax_position
+        )
+
+        # Add markers for each brain region with size and color based on SHAP values
+        display.add_markers(
+            coords,
+            marker_color=node_values,
+            marker_size=30 + node_values_norm * 70,  # Size proportional to SHAP value
+            cmap='Oranges'
+        )
+
+        displays.append(display)
+
+    # Add overall title
+    fig.suptitle('Brain Region Importance by Cluster\n(Mean Absolute SHAP Values)',
+                 fontsize=16, fontweight='bold', y=0.98)
+
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+    print(f"✓ Brain visualization saved to {save_path}")
+
+
+def _map_features_to_brain_regions(feature_names, cluster_mean_shap):
+    """
+    Map feature names to approximate brain region coordinates.
+
+    This is a simplified mapping that assigns coordinates based on common
+    neuroanatomical labels found in feature names.
+
+    Returns:
+    --------
+    dict : Dictionary mapping region names to (x, y, z) coordinates
+    """
+    # Approximate MNI coordinates for major brain regions
+    region_coords = {
+        # Hippocampus
+        'hippocampus_left': (-25, -20, -15),
+        'hippocampus_right': (25, -20, -15),
+        'hippocampus': (0, -20, -15),  # bilateral
+
+        # Amygdala
+        'amygdala_left': (-20, -5, -20),
+        'amygdala_right': (20, -5, -20),
+        'amygdala': (0, -5, -20),
+
+        # Temporal lobe
+        'temporal_left': (-55, -25, -10),
+        'temporal_right': (55, -25, -10),
+        'temporal': (0, -25, -10),
+
+        # Parietal lobe
+        'parietal_left': (-40, -50, 50),
+        'parietal_right': (40, -50, 50),
+        'parietal': (0, -50, 50),
+
+        # Frontal lobe
+        'frontal_left': (-30, 30, 30),
+        'frontal_right': (30, 30, 30),
+        'frontal': (0, 30, 30),
+
+        # Occipital lobe
+        'occipital_left': (-20, -90, 10),
+        'occipital_right': (20, -90, 10),
+        'occipital': (0, -90, 10),
+
+        # Ventricles
+        'ventricle_left': (-15, -30, 10),
+        'ventricle_right': (15, -30, 10),
+        'ventricle': (0, -30, 10),
+
+        # Fourth ventricle
+        'fourth_ventricle': (0, -40, -25),
+
+        # Cerebellum
+        'cerebellum_left': (-30, -60, -30),
+        'cerebellum_right': (30, -60, -30),
+        'cerebellum': (0, -60, -30),
+
+        # White matter (centrum semiovale)
+        'white_matter': (0, 0, 30),
+
+        # Gray matter (cortical)
+        'gray_matter': (0, 0, 40),
+    }
+
+    # Map feature names to regions
+    mapped_regions = {}
+    for feature in feature_names:
+        feature_lower = feature.lower().replace(' ', '_')
+
+        # Try to match feature name to region coordinates
+        for region, coords in region_coords.items():
+            if region in feature_lower:
+                mapped_regions[feature] = coords
+                break
+
+    return mapped_regions
+
+
+def _plot_brain_glass(ax, brain_regions, shap_values, feature_names, title=''):
+    """
+    Plot brain regions on glass brain using nilearn with SHAP values as node colors.
+
+    Parameters:
+        ax: matplotlib axis (will be used for positioning, nilearn creates its own figure)
+        brain_regions: dict mapping feature names to MNI coordinates
+        shap_values: array of SHAP values per feature
+        feature_names: list of feature names
+        title: plot title
+    """
+    if not NILEARN_AVAILABLE:
+        print("Warning: nilearn not available. Install with: pip install nilearn")
+        return
+
+    # Prepare data for nilearn
+    coords = []
+    node_values = []
+
+    for i, feature in enumerate(feature_names):
+        if feature in brain_regions:
+            coords.append(brain_regions[feature])
+            node_values.append(shap_values[i])
+
+    if len(coords) == 0:
+        print(f"Warning: No brain regions mapped for {title}")
+        return
+
+    # Convert to numpy arrays
+    coords = np.array(coords)
+    node_values = np.array(node_values)
+
+    # Normalize node values for coloring (0 to max)
+    if node_values.max() > 0:
+        node_values_norm = node_values / node_values.max()
+    else:
+        node_values_norm = node_values
+
+    # Create glass brain plot
+    # Use plot_markers to show nodes on glass brain
+    display = niplot.plot_glass_brain(
+        None,  # No stat map, just markers
+        threshold=0,
+        colorbar=True,
+        plot_abs=False,
+        display_mode='lyrz',  # Left, Y, Right, Z views
+        title=title,
+        figure=ax.figure,
+        axes=ax
+    )
+
+    # Add markers for each brain region
+    display.add_markers(
+        coords,
+        marker_color=node_values,
+        marker_size=50 + node_values_norm * 100,  # Size proportional to SHAP value
+        cmap='Oranges'
+    )
+
+
+def _plot_brain_regions_3d(ax, brain_regions, shap_values, feature_names, title=''):
+    """
+    Plot brain regions in 3D with SHAP values as colors and sizes.
+    (Deprecated - use _plot_brain_glass instead)
+
+    Parameters:
+    -----------
+    ax : matplotlib 3D axis
+    brain_regions : dict
+        Mapping of feature names to (x, y, z) coordinates
+    shap_values : array
+        SHAP values for each feature
+    feature_names : list
+        Feature names
+    title : str
+        Plot title
+    """
+    # Prepare data for plotting
+    x_coords = []
+    y_coords = []
+    z_coords = []
+    values = []
+    labels = []
+
+    for idx, feature in enumerate(feature_names):
+        if feature in brain_regions:
+            coords = brain_regions[feature]
+            x_coords.append(coords[0])
+            y_coords.append(coords[1])
+            z_coords.append(coords[2])
+            values.append(shap_values[idx])
+            labels.append(feature)
+
+    if len(x_coords) == 0:
+        ax.text(0, 0, 0, 'No mappable\nbrain regions', ha='center', va='center', fontsize=12)
+        ax.set_title(title, fontsize=12, fontweight='bold')
+        return
+
+    # Normalize values for color and size
+    values = np.array(values)
+    values_norm = values / (values.max() + 1e-10)
+
+    # Create scatter plot
+    scatter = ax.scatter(x_coords, y_coords, z_coords,
+                        c=values, cmap='hot', s=values_norm * 500 + 50,
+                        alpha=0.7, edgecolors='black', linewidth=1)
+
+    # Add colorbar
+    cbar = plt.colorbar(scatter, ax=ax, shrink=0.5, aspect=10)
+    cbar.set_label('Mean Absolute\nSHAP Value', fontsize=9)
+
+    # Set labels and title
+    ax.set_xlabel('Left ← X → Right', fontsize=9)
+    ax.set_ylabel('Posterior ← Y → Anterior', fontsize=9)
+    ax.set_zlabel('Inferior ← Z → Superior', fontsize=9)
+    ax.set_title(title, fontsize=11, fontweight='bold', pad=10)
+
+    # Set viewing angle
+    ax.view_init(elev=20, azim=45)
+
+    # Set axis limits for brain-like proportions
+    ax.set_xlim(-80, 80)
+    ax.set_ylim(-100, 70)
+    ax.set_zlim(-50, 80)
 
 
 # ============================================================================
@@ -2563,3 +2608,342 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         'global_mean_shap_abs': global_mean_shap_abs,
         'feature_names': feature_names
     }
+# GLOBAL METHODS COMPARISON (LR, Trees, SHAP) - RIDGE PLOTS
+# ============================================================================
+
+def prepare_ridge_data(all_lime_results, all_shap_results, feature_names):
+    """
+    Extract and organize data from three global importance methods into long-format DataFrame.
+
+    Parameters:
+    -----------
+    all_lime_results : list of dict
+        LIME results containing LR coefficients and tree importances
+    all_shap_results : list of dict
+        SHAP results containing SHAP values per split
+    feature_names : list
+        Names of all features
+
+    Returns:
+    --------
+    pd.DataFrame with columns:
+        - 'feature': feature name
+        - 'method': one of ['Logistic Regression', 'Tree Models', 'SHAP']
+        - 'importance': raw importance value
+        - 'split': split identifier
+    """
+    data_records = []
+
+    # Extract LR coefficients (absolute values)
+    for result in all_lime_results:
+        if 'lr_coefficients' not in result or 'coefficients' not in result['lr_coefficients']:
+            continue
+
+        coefs = np.abs(result['lr_coefficients']['coefficients'])
+        split_name = result['split']
+
+        for feat_idx, feat_name in enumerate(feature_names):
+            data_records.append({
+                'feature': feat_name,
+                'method': 'Logistic Regression',
+                'importance': coefs[feat_idx],
+                'split': split_name
+            })
+
+    # Tree models removed - using only Logistic Regression and SHAP
+
+    # Extract SHAP values (mean absolute)
+    for result in all_shap_results:
+        if 'shap_values_test' not in result:
+            continue
+
+        mean_abs_shap = np.abs(result['shap_values_test']).mean(axis=0)
+        split_name = result['split']
+
+        for feat_idx, feat_name in enumerate(feature_names):
+            data_records.append({
+                'feature': feat_name,
+                'method': 'SHAP',
+                'importance': mean_abs_shap[feat_idx],
+                'split': split_name
+            })
+
+    return pd.DataFrame(data_records)
+
+
+def normalize_importance_values(df):
+    """
+    Normalize importance values to [0, 1] independently for each method.
+
+    Uses global max normalization: for each method, divide all values by the
+    global maximum across all splits. This preserves relative magnitudes while
+    making methods comparable.
+
+    Parameters:
+    -----------
+    df : pd.DataFrame
+        DataFrame with 'method' and 'importance' columns
+
+    Returns:
+    --------
+    pd.DataFrame
+        Same DataFrame with additional 'importance_normalized' column
+    """
+    df_normalized = df.copy()
+    df_normalized['importance_normalized'] = 0.0
+
+    # Normalize within each method
+    for method in df['method'].unique():
+        method_mask = df['method'] == method
+
+        # Get max value across ALL splits for this method (global max per method)
+        global_max = df.loc[method_mask, 'importance'].max()
+
+        # Normalize by global max (add epsilon to avoid division by zero)
+        df_normalized.loc[method_mask, 'importance_normalized'] = (
+            df.loc[method_mask, 'importance'] / (global_max + 1e-10)
+        )
+
+    return df_normalized
+
+
+def get_top_features_union(df_normalized, n_top_per_method=10):
+    """
+    Get top N features by average importance across both methods (Logistic Regression and SHAP).
+
+    Parameters:
+    -----------
+    df_normalized : pd.DataFrame
+        Normalized data with 'feature', 'method', and 'importance_normalized' columns
+    n_top_per_method : int
+        Number of top features to select (default: 10)
+
+    Returns:
+    --------
+    list
+        Feature names sorted by overall median importance across all methods (descending)
+    """
+    # Calculate overall median importance across all methods for each feature
+    overall_medians = df_normalized.groupby('feature')['importance_normalized'].median().sort_values(ascending=False)
+
+    # Select top N features
+    top_features = overall_medians.nlargest(n_top_per_method).index.tolist()
+
+    return top_features
+
+
+def plot_global_methods_comparison(
+    all_lime_results,
+    all_shap_results,
+    feature_names,
+    save_path,
+    n_top_per_method=10,
+    vertical_spacing=0.5,
+    ridge_height=0.4,
+    alpha=0.65
+):
+    """
+    Create ridge plot comparing three feature importance methods.
+
+    Shows overlapping KDE curves for each feature across methods, with:
+    - Logistic regression coefficients (blue)
+    - Tree-based importance (green)
+    - SHAP values (orange)
+
+    Parameters:
+    -----------
+    all_lime_results : list of dict
+        LIME results containing LR coefficients and tree importances
+    all_shap_results : list of dict
+        SHAP results containing SHAP values per split
+    feature_names : list
+        Names of all features
+    save_path : str
+        Path to save the figure
+    n_top_per_method : int
+        Number of top features to include from each method (default: 10)
+    vertical_spacing : float
+        Vertical space between feature groups (default: 0.5)
+    ridge_height : float
+        Maximum height of each ridge curve (default: 0.4)
+    alpha : float
+        Transparency of filled curves (default: 0.65)
+    """
+
+    print("Creating global methods comparison ridge plot...")
+
+    # =========================================================================
+    # STEP 1: Prepare and normalize data
+    # =========================================================================
+    df = prepare_ridge_data(all_lime_results, all_shap_results, feature_names)
+
+    if len(df) == 0:
+        print("Warning: No data available for global methods comparison")
+        return
+
+    df_normalized = normalize_importance_values(df)
+
+    # Get union of top features (already sorted descending by importance)
+    top_features = get_top_features_union(df_normalized, n_top_per_method)
+    n_features = len(top_features)
+
+    # Reverse for plotting so most important feature appears at top
+    top_features = top_features[::-1]
+
+    if n_features == 0:
+        print("Warning: No features to plot")
+        return
+
+    # Filter to top features only
+    df_plot = df_normalized[df_normalized['feature'].isin(top_features)]
+
+    print(f"  - {n_features} features selected (top {n_top_per_method} by average importance across both methods)")
+    print(f"  - {len(df['split'].unique())} splits analyzed")
+    print(f"  - Methods: Logistic Regression, SHAP (tree models removed)")
+
+    # =========================================================================
+    # STEP 2: Setup figure and axes
+    # =========================================================================
+    figsize = (12, max(8, n_features * 0.6))
+    fig, ax = plt.subplots(figsize=figsize)
+
+    # Define colors and transparency for each method
+    method_colors = {
+        'Logistic Regression': '#3498db',  # Blue
+        'SHAP': '#e67e22'                   # Orange
+    }
+
+    # Different alpha values for each method
+    method_alphas = {
+        'Logistic Regression': 0.65,  # Keep blue at standard transparency
+        'SHAP': 0.45                  # Make orange more transparent
+    }
+
+    methods = ['Logistic Regression', 'SHAP']
+
+    # =========================================================================
+    # STEP 3: Create KDE curves for each feature and method
+    # =========================================================================
+    y_positions = np.arange(n_features) * vertical_spacing
+
+    # Create x-axis range for KDE evaluation (0 to 1 since normalized)
+    x_range = np.linspace(0, 1, 200)
+
+    for feat_idx, feature in enumerate(top_features):
+        y_baseline = y_positions[feat_idx]
+
+        # Plot KDE for each method
+        for method in methods:
+            # Get importance values for this feature and method across all splits
+            method_feat_data = df_plot[
+                (df_plot['feature'] == feature) &
+                (df_plot['method'] == method)
+            ]['importance_normalized'].values
+
+            # Handle edge cases
+            if len(method_feat_data) < 2:
+                print(f"  Warning: {method} has <2 samples for {feature}, skipping")
+                continue
+
+            # Check if all values are identical (KDE would fail)
+            if np.std(method_feat_data) < 1e-10:
+                # Draw a vertical line instead
+                mean_val = np.mean(method_feat_data)
+                ax.plot([mean_val, mean_val],
+                       [y_baseline, y_baseline + ridge_height],
+                       color=method_colors[method],
+                       linewidth=2,
+                       alpha=method_alphas[method])
+                continue
+
+            # Create KDE
+            try:
+                kde = stats.gaussian_kde(method_feat_data, bw_method='scott')
+                density = kde(x_range)
+
+                # Normalize density to ridge_height
+                density_scaled = (density / density.max()) * ridge_height
+
+                # Create filled polygon
+                vertices = [(x_range[0], y_baseline)]
+                for x, y in zip(x_range, y_baseline + density_scaled):
+                    vertices.append((x, y))
+                vertices.append((x_range[-1], y_baseline))
+
+                poly = Polygon(
+                    vertices,
+                    facecolor=method_colors[method],
+                    edgecolor=method_colors[method],
+                    alpha=method_alphas[method],
+                    linewidth=1.5
+                )
+                ax.add_patch(poly)
+
+                # Add vertical line at mean
+                mean_val = np.mean(method_feat_data)
+                ax.plot([mean_val, mean_val],
+                       [y_baseline, y_baseline + ridge_height],
+                       color=method_colors[method],
+                       linewidth=2,
+                       alpha=1.0,
+                       linestyle='--')
+
+            except Exception as e:
+                print(f"  Warning: KDE failed for {feature} - {method}: {e}")
+                continue
+
+    # =========================================================================
+    # STEP 4: Format axes and labels
+    # =========================================================================
+    # Set y-axis labels (feature names)
+    ax.set_yticks(y_positions)
+    ax.set_yticklabels(top_features, fontsize=10)
+
+    # Set x-axis
+    ax.set_xlabel('Normalized Importance', fontsize=12)
+    ax.set_xlim(-0.05, 1.05)
+
+    # Remove y-axis label (feature names are self-explanatory)
+    ax.set_ylabel('')
+
+    # Set y-limits with padding
+    ax.set_ylim(-0.3, y_positions[-1] + ridge_height + 0.3)
+
+    # Add grid for readability
+    ax.grid(axis='x', alpha=0.3, linestyle='--')
+    ax.set_axisbelow(True)
+
+    # Title
+    ax.set_title(
+        'Feature Importance Comparison Across Methods\n'
+        f'Ridge Plot Showing Distribution Across {len(df["split"].unique())} Splits',
+        fontsize=14,
+        fontweight='bold',
+        pad=20
+    )
+
+    # =========================================================================
+    # STEP 5: Create custom legend
+    # =========================================================================
+    from matplotlib.patches import Patch
+    legend_elements = [
+        Patch(facecolor=method_colors[method], alpha=method_alphas[method],
+              edgecolor=method_colors[method], label=method)
+        for method in methods
+    ]
+    ax.legend(
+        handles=legend_elements,
+        loc='lower right',
+        fontsize=11,
+        framealpha=0.9,
+        title='Method'
+    )
+
+    # =========================================================================
+    # STEP 6: Save figure
+    # =========================================================================
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+    print(f"✓ Ridge plot saved to {save_path}")

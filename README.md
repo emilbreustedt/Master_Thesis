@@ -2,20 +2,17 @@ Fokus halten auf einzelne Prediction.
 
 # General
 
-Präsi und Comments abarbeiten
+Gehirnvisualisierung: nilearn
+Decision plots in den Haupteil
+Shap vs. Feature values: Andere features oder Gradienten ? --> Wofür ? 
+TODOS
 
 # Coden
 notebooks same functionality
 Top 10 always
 Clustering naming ?
-Clustering general ?  
-
-
-Do Shapley deviation for single subjects, not runs. --> Decision plots Abweichungen
-Dann Top 10 Vergleich (SHAP und Feature values)
 
 Evtl. Modellvergleich 2 Modelle, gleiche Prediciton ?
-
 
 # Run: 
 
@@ -30,8 +27,7 @@ Welche Daten Appendix ?
 # Fragen
 Generalization ? 
 Welche Decision Plots nutzen ? 
-91 runs ?
-Referenz julius?
+
 
 
 Additional stuff:
