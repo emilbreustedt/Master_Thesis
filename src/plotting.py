@@ -1298,13 +1298,30 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
         else:
             cluster_names[cid] = f"Cluster {cid}"
 
+    # Calculate global maximum SHAP value across all clusters for normalization
+    global_max_shap = 0
+    for cluster_id in sorted_cluster_ids[:n_clusters]:
+        shap_values = cluster_mean_shap[cluster_id]
+        # Get only the SHAP values for mapped brain regions
+        mapped_shap_values = []
+        for i, feature in enumerate(feature_names):
+            if feature in brain_regions:
+                mapped_shap_values.append(shap_values[i])
+        if len(mapped_shap_values) > 0:
+            global_max_shap = max(global_max_shap, np.max(mapped_shap_values))
+
     # Create overall figure to hold subplots
-    fig = plt.figure(figsize=(20, 8))
+    fig = plt.figure(figsize=(20, 10))
 
     displays = []
+    cluster_sample_counts = []
+
     for idx, cluster_id in enumerate(sorted_cluster_ids[:n_clusters]):
         # Get SHAP values for this cluster
         shap_values = cluster_mean_shap[cluster_id]
+
+        # Count samples in this cluster
+        sample_count = sum(len(shaps) for shaps in cluster_shap_data[cluster_id])
 
         # Prepare data for nilearn
         coords = []
@@ -1323,9 +1340,9 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
         coords = np.array(coords)
         node_values = np.array(node_values)
 
-        # Normalize node values for sizing (0 to max)
-        if node_values.max() > 0:
-            node_values_norm = node_values / node_values.max()
+        # Normalize node values using global maximum across both clusters
+        if global_max_shap > 0:
+            node_values_norm = node_values / global_max_shap
         else:
             node_values_norm = node_values
 
@@ -1333,30 +1350,56 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
         # Use subplot positioning
         ax_position = (1, n_clusters, idx + 1)
 
+        # Create subtitle with cluster info
+        subtitle = f'{cluster_names[cluster_id]}\n(n={len(cluster_shap_data[cluster_id])} splits)'
+
         display = niplot.plot_glass_brain(
             None,  # No stat map, just markers
             threshold=0,
             colorbar=False,
             plot_abs=False,
             display_mode='lyrz',  # Left, Y, Right, Z views
-            title=f'{cluster_names[cluster_id]}',
+            title=subtitle,
             figure=fig,
             subplot=ax_position
         )
 
         # Add markers for each brain region with size and color based on SHAP values
+        # Using larger, more visible markers with stars
         display.add_markers(
             coords,
             marker_color=node_values,
-            marker_size=30 + node_values_norm * 70,  # Size proportional to SHAP value
-            cmap='Oranges'
+            marker_size=80 + node_values_norm * 120,  # Larger markers for better visibility
+            cmap='Oranges',
+            alpha=0.9,
+            edgecolor='darkred',
+            linewidths=1.5
         )
 
         displays.append(display)
+        cluster_sample_counts.append((cluster_names[cluster_id], len(coords), node_values.mean()))
 
     # Add overall title
     fig.suptitle('Brain Region Importance by Cluster\n(Mean Absolute SHAP Values)',
                  fontsize=16, fontweight='bold', y=0.98)
+
+    # Create legend
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
+    # Create custom legend elements
+    legend_elements = [
+        Line2D([0], [0], marker='o', color='w', label='Low Importance',
+               markerfacecolor='#FEE6CE', markersize=10, markeredgecolor='darkred', markeredgewidth=1.5),
+        Line2D([0], [0], marker='o', color='w', label='Medium Importance',
+               markerfacecolor='#FDAE6B', markersize=13, markeredgecolor='darkred', markeredgewidth=1.5),
+        Line2D([0], [0], marker='o', color='w', label='High Importance',
+               markerfacecolor='#E6550D', markersize=16, markeredgecolor='darkred', markeredgewidth=1.5),
+    ]
+
+    # Add legend to the figure
+    fig.legend(handles=legend_elements, loc='lower center', ncol=3,
+               frameon=True, fontsize=11, bbox_to_anchor=(0.5, -0.02))
 
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
