@@ -535,8 +535,8 @@ def plot_shap_feature_consistency(all_shap_results, metrics_df, feature_names, s
         merged_df['test_auc'] = np.nan
 
     # Create two-panel plot
-    fig = plt.figure(figsize=(16, 6))
-    gs = fig.add_gridspec(1, 2, wspace=0.3)
+    fig = plt.figure(figsize=(12, 12))
+    gs = fig.add_gridspec(2, 1, hspace=0.4)
 
     # =========================================================================
     # Panel 1: AUC vs Feature Usage Deviation
@@ -588,7 +588,7 @@ def plot_shap_feature_consistency(all_shap_results, metrics_df, feature_names, s
     # =========================================================================
     # Panel 2: Feature Importance Comparison (High vs Low Performers)
     # =========================================================================
-    ax2 = fig.add_subplot(gs[0, 1])
+    ax2 = fig.add_subplot(gs[1, 0])
 
     if not merged_df['test_auc'].isna().all():
         # Split into high and low performers (median split)
@@ -986,8 +986,8 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path,
     # =========================================================================
     # PLOT 1: Performance Distribution (Train vs Test)
     # =========================================================================
-    fig1 = plt.figure(figsize=(14, 6))
-    gs1 = fig1.add_gridspec(1, 2, wspace=0.3, width_ratios=[1, 1.2])
+    fig1 = plt.figure(figsize=(12, 12))
+    gs1 = fig1.add_gridspec(2, 1, hspace=0.4)
 
     # Subplot 1a: Box plots for train and test
     ax1a = fig1.add_subplot(gs1[0, 0])
@@ -1025,7 +1025,7 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path,
     ax1a.grid(True, alpha=0.3, axis='y')
 
     # Subplot 1b: Histogram of training scores
-    ax1b = fig1.add_subplot(gs1[0, 1])
+    ax1b = fig1.add_subplot(gs1[1, 0])
 
     n, bins, patches = ax1b.hist(clustering_df_clean['bic_score'],
                                   bins=15, alpha=0.7, color='#2ecc71',
@@ -1155,13 +1155,10 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
         return
 
     # Calculate mean SHAP importance across splits for each cluster
-    n_clusters = len(cluster_shap_data)
-    fig = plt.figure(figsize=(14, 4 * n_clusters))
-    gs = fig.add_gridspec(n_clusters, 1, hspace=0.4)
+    sorted_cluster_ids = sorted(cluster_shap_data.keys())
 
     # Create cluster name mapping
     cluster_names = {}
-    sorted_cluster_ids = sorted(cluster_shap_data.keys())
     for idx, cid in enumerate(sorted_cluster_ids):
         if idx == 0:
             cluster_names[cid] = "Majority Cluster"
@@ -1170,43 +1167,99 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
         else:
             cluster_names[cid] = f"Cluster {cid}"
 
-    # Calculate global max for consistent x-axis scaling
-    global_max = 0
-    cluster_data_cache = {}
+    # Calculate mean SHAP for each cluster
+    cluster_mean_shap = {}
     for cluster_id, shap_arrays in cluster_shap_data.items():
-        mean_shap_per_cluster = np.mean(shap_arrays, axis=0)
-        top_indices = np.argsort(mean_shap_per_cluster)[-n_top_features:][::-1]
-        top_values = mean_shap_per_cluster[top_indices]
-        cluster_data_cache[cluster_id] = (top_indices, top_values)
-        global_max = max(global_max, top_values.max())
+        mean_shap = np.mean(shap_arrays, axis=0)
+        cluster_mean_shap[cluster_id] = mean_shap
+        print(f"  Processing cluster {cluster_id} ({cluster_names.get(cluster_id, f'Cluster {cluster_id}')}): {len(shap_arrays)} splits")
 
-    for idx, (cluster_id, shap_arrays) in enumerate(sorted(cluster_shap_data.items())):
-        ax = fig.add_subplot(gs[idx, 0])
+    # Get the two cluster IDs (assuming 2 clusters: Majority and Minority)
+    if len(sorted_cluster_ids) != 2:
+        print(f"  Warning: Expected 2 clusters, found {len(sorted_cluster_ids)}. Using first two clusters.")
 
-        # Retrieve cached data
-        top_indices, top_values = cluster_data_cache[cluster_id]
-        top_feature_names = [feature_names[i] for i in top_indices]
+    cluster_0_id = sorted_cluster_ids[0]
+    cluster_1_id = sorted_cluster_ids[1] if len(sorted_cluster_ids) > 1 else sorted_cluster_ids[0]
 
-        # Create horizontal bar chart
-        colors_gradient = plt.cm.YlOrRd(np.array(top_values) / global_max)
-        y_pos = np.arange(len(top_feature_names))
+    cluster_0_shap = cluster_mean_shap[cluster_0_id]
+    cluster_1_shap = cluster_mean_shap[cluster_1_id]
 
-        ax.barh(y_pos, top_values, color=colors_gradient, alpha=0.8,
-                edgecolor='black', linewidth=0.5)
+    # Get top 10 features for each cluster individually
+    top_cluster_0_indices = np.argsort(cluster_0_shap)[-n_top_features:][::-1]
+    top_cluster_1_indices = np.argsort(cluster_1_shap)[-n_top_features:][::-1]
 
-        ax.set_yticks(y_pos)
-        ax.set_yticklabels(top_feature_names, fontsize=10)
-        ax.set_xlabel('Mean Absolute SHAP Value', fontsize=11)
-        ax.set_title(f'{cluster_names[cluster_id]}: Top {n_top_features} Distinguishing Features',
-                     fontsize=13, fontweight='bold')
-        ax.grid(True, alpha=0.3, axis='x')
-        ax.invert_yaxis()
+    # Use union of top features from both clusters
+    top_indices = np.unique(np.concatenate([top_cluster_0_indices, top_cluster_1_indices]))
 
-        # Set consistent x-axis limits across all subplots
-        ax.set_xlim(0, global_max * 1.05)
+    print(f"  Selected {len(top_indices)} unique features (union of top {n_top_features} from each cluster)")
 
-    plt.suptitle('Subtype Analysis: Characteristic Features per Cluster',
-                 fontsize=15, fontweight='bold')
+    # Extract data for selected features
+    selected_features = [feature_names[i] for i in top_indices]
+    cluster_0_values = cluster_0_shap[top_indices]
+    cluster_1_values = cluster_1_shap[top_indices]
+
+    # Sort features by the difference between clusters (most distinctive first)
+    diff_values = np.abs(cluster_0_values - cluster_1_values)
+    sort_idx = np.argsort(diff_values)[::-1]
+
+    selected_features = [selected_features[i] for i in sort_idx]
+    cluster_0_values = cluster_0_values[sort_idx]
+    cluster_1_values = cluster_1_values[sort_idx]
+
+    # Create diverging bar chart
+    fig, ax = plt.subplots(figsize=(14, max(8, len(selected_features) * 0.6)))
+
+    y_pos = np.arange(len(selected_features))
+
+    # Plot bars extending in opposite directions
+    # Majority cluster: bars extend to the LEFT (negative values)
+    # Minority cluster: bars extend to the RIGHT (positive values)
+    ax.barh(y_pos, -cluster_0_values, height=0.7,
+           label=cluster_names[cluster_0_id],
+           color='steelblue', alpha=0.8, edgecolor='black', linewidth=0.5)
+
+    ax.barh(y_pos, cluster_1_values, height=0.7,
+           label=cluster_names[cluster_1_id],
+           color='coral', alpha=0.8, edgecolor='black', linewidth=0.5)
+
+    # Set y-axis labels (feature names) in the center
+    ax.set_yticks(y_pos)
+    ax.set_yticklabels(selected_features, fontsize=10)
+    ax.invert_yaxis()  # Highest difference at top
+
+    # Add vertical line at x=0 to separate the two sides
+    ax.axvline(x=0, color='black', linewidth=1.5, linestyle='-', zorder=3)
+
+    # Configure x-axis
+    max_abs_value = max(cluster_0_values.max(), cluster_1_values.max())
+    ax.set_xlim(-max_abs_value * 1.1, max_abs_value * 1.1)
+
+    # Use absolute values for x-axis labels (both sides show positive numbers)
+    ax.set_xlabel('Mean Absolute SHAP Value', fontsize=12, fontweight='bold')
+
+    # Custom x-axis formatter to show absolute values
+    from matplotlib.ticker import FuncFormatter
+    def abs_formatter(x, pos):
+        return f'{abs(x):.3f}'
+    ax.xaxis.set_major_formatter(FuncFormatter(abs_formatter))
+
+    # Add title
+    ax.set_title(f'Cluster Comparison: Feature Importance\n'
+                f'(Union of Top {n_top_features} Features from Each Cluster)',
+                fontsize=14, fontweight='bold', pad=20)
+
+    # Add grid for better readability (only vertical lines)
+    ax.grid(True, alpha=0.3, axis='x', zorder=0)
+
+    # Add legend
+    ax.legend(fontsize=11, loc='lower right', framealpha=0.9)
+
+    # Add text labels to indicate direction in the middle of the plot
+    mid_y = len(selected_features) / 2
+    ax.text(-max_abs_value * 0.95, mid_y, f'{cluster_names[cluster_0_id]} →',
+           fontsize=11, ha='left', va='center', color='steelblue', fontweight='bold')
+    ax.text(max_abs_value * 0.95, mid_y, f'← {cluster_names[cluster_1_id]}',
+           fontsize=11, ha='right', va='center', color='coral', fontweight='bold')
     plt.tight_layout()
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
@@ -1219,7 +1272,7 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
     Create 3D brain visualizations showing mean absolute SHAP values for each cluster.
 
     Uses nilearn to visualize brain regions with SHAP importance mapped to anatomical locations.
-    Creates 2 subplots showing different clusters or different views of the same cluster.
+    Creates separate plots for each cluster (Majority and Minority).
 
     Parameters:
     -----------
@@ -1230,7 +1283,7 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
     feature_names : list
         Feature names (should contain brain region identifiers)
     save_path : str
-        Path to save the figure
+        Path to save the figure (will create separate files for each cluster)
 
     Note:
     -----
@@ -1310,18 +1363,16 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
         if len(mapped_shap_values) > 0:
             global_max_shap = max(global_max_shap, np.max(mapped_shap_values))
 
-    # Create overall figure to hold subplots
-    fig = plt.figure(figsize=(20, 10))
+    # Create single plot with both clusters as subplots
+    import os
+    from matplotlib.lines import Line2D
 
-    displays = []
-    cluster_sample_counts = []
+    # Create figure with subplots for each cluster (2 rows, 1 column)
+    fig = plt.figure(figsize=(16, 16))
 
     for idx, cluster_id in enumerate(sorted_cluster_ids[:n_clusters]):
         # Get SHAP values for this cluster
         shap_values = cluster_mean_shap[cluster_id]
-
-        # Count samples in this cluster
-        sample_count = sum(len(shaps) for shaps in cluster_shap_data[cluster_id])
 
         # Prepare data for nilearn
         coords = []
@@ -1332,6 +1383,8 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
                 coords.append(brain_regions[feature])
                 node_values.append(shap_values[i])
 
+        print(f"  Processing {cluster_names[cluster_id]}: {len(coords)} brain regions mapped")
+
         if len(coords) == 0:
             print(f"  Warning: No brain regions mapped for {cluster_names[cluster_id]}")
             continue
@@ -1340,19 +1393,27 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
         coords = np.array(coords)
         node_values = np.array(node_values)
 
-        # Normalize node values using global maximum across both clusters
-        if global_max_shap > 0:
-            node_values_norm = node_values / global_max_shap
+        # Get value range for this cluster
+        min_val = node_values.min()
+        max_val = node_values.max()
+
+        print(f"    SHAP value range for {cluster_names[cluster_id]}: {min_val:.6f} - {max_val:.6f}")
+
+        # Normalize to 0-1 range
+        if max_val > min_val:
+            node_values_norm = (node_values - min_val) / (max_val - min_val)
         else:
-            node_values_norm = node_values
+            node_values_norm = np.ones_like(node_values) * 0.5
 
-        # Create glass brain plot with markers
-        # Use subplot positioning
-        ax_position = (1, n_clusters, idx + 1)
+        # Create subplot axes for this cluster
+        subplot_height = 1 / n_clusters
+        ax = plt.subplot2grid((n_clusters, 1), (idx, 0))
 
-        # Create subtitle with cluster info
-        subtitle = f'{cluster_names[cluster_id]}\n(n={len(cluster_shap_data[cluster_id])} splits)'
+        # Create subtitle with cluster info - include value range for context
+        subtitle = (f'{cluster_names[cluster_id]} (n={len(cluster_shap_data[cluster_id])} splits)\n'
+                   f'SHAP range: {min_val:.4f} - {max_val:.4f}')
 
+        # Plot glass brain on this subplot
         display = niplot.plot_glass_brain(
             None,  # No stat map, just markers
             threshold=0,
@@ -1360,47 +1421,56 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
             plot_abs=False,
             display_mode='lyrz',  # Left, Y, Right, Z views
             title=subtitle,
-            figure=fig,
-            subplot=ax_position
+            axes=ax
         )
 
-        # Add markers for each brain region with size and color based on SHAP values
-        # Using larger, more visible markers with stars
+        # Manually compute colors and pass as array (not using cmap parameter at all)
+        import matplotlib.cm as cm
+        import matplotlib.colors as mcolors
+
+        # Get the colormap and normalize
+        cmap = cm.get_cmap('hot_r')
+        norm = mcolors.Normalize(vmin=0, vmax=1)
+
+        # Create a ScalarMappable to map values to colors
+        sm = cm.ScalarMappable(cmap=cmap, norm=norm)
+
+        # Convert normalized node values to RGB tuples (0-255 range might work better)
+        # Try with actual RGB values in 0-1 range
+        marker_colors = [cmap(val)[:3] for val in node_values_norm]  # Get RGB only, skip alpha
+
+        print(f"    Applying {len(marker_colors)} markers with color range from {marker_colors[np.argmin(node_values_norm)]} to {marker_colors[np.argmax(node_values_norm)]}")
+
+        # Add all markers at once with precomputed individual colors
         display.add_markers(
             coords,
-            marker_color=node_values,
-            marker_size=80 + node_values_norm * 120,  # Larger markers for better visibility
-            cmap='Oranges',
-            alpha=0.9,
-            edgecolor='darkred',
-            linewidths=1.5
+            marker_color=marker_colors,  # Pass list of RGB tuples
+            marker_size=100,
+            alpha=0.85,
+            edgecolor='black',
+            linewidths=1.0
         )
 
-        displays.append(display)
-        cluster_sample_counts.append((cluster_names[cluster_id], len(coords), node_values.mean()))
-
     # Add overall title
-    fig.suptitle('Brain Region Importance by Cluster\n(Mean Absolute SHAP Values)',
+    fig.suptitle('Brain Region Importance - Cluster Comparison\n(Mean Absolute SHAP Values)',
                  fontsize=16, fontweight='bold', y=0.98)
 
-    # Create legend
-    from matplotlib.lines import Line2D
-    from matplotlib.patches import Patch
-
-    # Create custom legend elements
+    # Create legend matching the hot_r colormap
     legend_elements = [
         Line2D([0], [0], marker='o', color='w', label='Low Importance',
-               markerfacecolor='#FEE6CE', markersize=10, markeredgecolor='darkred', markeredgewidth=1.5),
+               markerfacecolor='#FFFF99', markersize=12, markeredgecolor='black', markeredgewidth=1.0),
         Line2D([0], [0], marker='o', color='w', label='Medium Importance',
-               markerfacecolor='#FDAE6B', markersize=13, markeredgecolor='darkred', markeredgewidth=1.5),
+               markerfacecolor='#FF9933', markersize=12, markeredgecolor='black', markeredgewidth=1.0),
         Line2D([0], [0], marker='o', color='w', label='High Importance',
-               markerfacecolor='#E6550D', markersize=16, markeredgecolor='darkred', markeredgewidth=1.5),
+               markerfacecolor='#CC0000', markersize=12, markeredgecolor='black', markeredgewidth=1.0),
     ]
 
     # Add legend to the figure
     fig.legend(handles=legend_elements, loc='lower center', ncol=3,
-               frameon=True, fontsize=11, bbox_to_anchor=(0.5, -0.02))
+               frameon=True, fontsize=11, bbox_to_anchor=(0.5, 0.01))
 
+    # Save combined plot
+    plt.tight_layout(rect=[0, 0.03, 1, 0.97])  # Leave space for suptitle and legend
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
 
@@ -2000,98 +2070,6 @@ def plot_pca_shap_comparison(
     plt.close()
 
 
-def plot_pca_shap_comparison_signed(
-    pc_loadings,
-    shap_values,
-    feature_names,
-    n_components=6,
-    n_top_features=10,
-    save_path='pca_shap_comparison_signed.pdf'
-):
-    """
-    Plot PCA loadings vs SHAP values with SIGNED values (preserving direction).
-
-    This version preserves the sign of both PCA loadings and SHAP values to show
-    directional relationships:
-    - SHAP: Positive = increases pMCI risk, Negative = protective/decreases risk
-    - PCA: Positive/Negative = direction of contribution to component variance
-
-    Quadrant interpretation:
-    - Quadrant I (++): Positive PC loading + Positive SHAP (risk-increasing)
-    - Quadrant II (-+): Negative PC loading + Positive SHAP
-    - Quadrant III (--): Negative PC loading + Negative SHAP (protective)
-    - Quadrant IV (+-): Positive PC loading + Negative SHAP
-
-    Parameters:
-    -----------
-    pc_loadings : np.ndarray
-        PCA loadings array of shape (n_components, n_features)
-    shap_values : np.ndarray
-        SHAP values array of shape (n_samples, n_features)
-    feature_names : list or pd.Index
-        Names of features
-    n_components : int
-        Number of components to plot
-    n_top_features : int
-        Number of top features to highlight (selected by absolute importance)
-    save_path : str
-        Path to save the figure
-    """
-    import matplotlib.cm as cm
-
-    # Create subplots - vertical layout
-    fig, axes = plt.subplots(6, 1, figsize=(12, 24))
-    axes = axes.flatten()
-
-    # Get top features by absolute average Shapley importance (for selection)
-    top_features_idx = np.argsort(np.abs(shap_values).mean(axis=0))[-n_top_features:][::-1]
-
-    # Generate colors for top features
-    colors = cm.rainbow(np.linspace(0, 1, len(top_features_idx)))
-    color_map = {idx: colors[i] for i, idx in enumerate(top_features_idx)}
-
-    # Plot each PC
-    for i, ax in enumerate(axes):
-        if i >= n_components:
-            ax.set_visible(False)
-            continue
-
-        # Plot only top features with SIGNED values
-        for color_idx, feat_idx in enumerate(top_features_idx):
-            pc_loading = pc_loadings[i, feat_idx]  # Keep sign!
-            shapley_vals = shap_values[:, feat_idx]  # Keep sign!
-
-            # Plot all points for this feature with consistent color
-            ax.scatter([pc_loading] * len(shapley_vals),
-                      shapley_vals,
-                      alpha=0.5, s=20,
-                      color=colors[color_idx])
-
-        # Add quadrant reference lines
-        ax.axhline(0, color='black', linewidth=1, linestyle='--', alpha=0.3)
-        ax.axvline(0, color='black', linewidth=1, linestyle='--', alpha=0.3)
-
-        ax.set_xlabel(f'PC{i+1} Loading (signed, from train)')
-        ax.set_ylabel('SHAP Value (signed, test samples)')
-        ax.set_title(f'PC{i+1} vs SHAP Values (Signed)')
-        ax.grid(True, alpha=0.3)
-
-    # Create legend with top features
-    legend_elements = [mpatches.Patch(facecolor=colors[i], label=str(feature_names[idx]))
-                      for i, idx in enumerate(top_features_idx)]
-
-    # Add single legend for entire figure
-    fig.legend(handles=legend_elements, bbox_to_anchor=(1.02, 0.5),
-              loc='center left', fontsize=9,
-              title=f'Top {n_top_features} Features\n(by |SHAP|)')
-
-    plt.tight_layout()
-    plt.savefig(save_path, bbox_inches='tight', dpi=300)
-    plt.close()
-
-    print(f"✓ Signed PCA-SHAP comparison plot saved to {save_path}")
-
-
 def plot_pca_loadings_comparison(
     comparison_df,
     n_components=3,
@@ -2362,12 +2340,14 @@ def plot_lime_quality_check(lime_metrics, save_path):
 def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save_path,
                                    n_components=6, n_top_features=10):
     """
-    Analyze and visualize signed SHAP importance in different Principal Components
-    to identify potential disease subtypes.
+    Visualize component-specific feature importance using weighted SHAP values.
 
-    This plot shows how different features contribute (with direction) to each PC,
-    averaged across all splits. Different PCs may represent different disease subtypes
-    or pathways, with distinct feature profiles.
+    Creates 3 PDFs (component pairs 1-2, 3-4, 5-6), each with dual-panel layouts:
+    - Left: Scatter plot of |PC Loading| vs Mean Absolute SHAP for top 10 features
+    - Right: Bar plot of weighted SHAP (SHAP × |PC loading|) for same top 10 features
+
+    Features are selected PER COMPONENT by their weighted SHAP values, so different
+    components may show different features based on component-specific importance.
 
     Parameters:
     -----------
@@ -2383,15 +2363,23 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
     feature_names : list or pd.Index
         Names of all features
     save_path : str
-        Full path to save the figure
+        Base path for saving figures (creates 3 PDFs)
     n_components : int, default=6
         Number of principal components to analyze
     n_top_features : int, default=10
-        Number of top features to show per component
+        Number of top features per component (by weighted SHAP)
 
     Returns:
     --------
-    dict : Dictionary containing analysis results for further use
+    dict : Dictionary containing analysis results
+
+    Notes:
+    ------
+    - Creates 3 PDF files: pc_shap_subtype_1-2.pdf, 3-4.pdf, 5-6.pdf
+    - Features selected per component by SHAP × |PC loading|
+    - Different features may appear for different components
+    - Scatter plot shows relationship between loading and SHAP
+    - Bar plot shows component-specific importance ranking
     """
     if len(pca_results) == 0 or len(shap_results) == 0:
         print("Warning: No PCA or SHAP results provided")
@@ -2433,65 +2421,33 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
     median_explained_var = np.median(np.array(all_explained_var), axis=0)
     std_explained_var = np.array(all_explained_var).std(axis=0)
 
-    # Step 3: Prepare all PC feature profiles first
-    pc_feature_profiles = []
-
-    for pc_idx in range(n_components):
-        # Get PC loadings for this component
-        pc_loading = median_pc_loadings[pc_idx, :]  # (n_features,)
-
-        # Weight SHAP values by PC loadings to see which features are important
-        # in this specific component
-        weighted_shap = global_mean_shap_signed * pc_loading
-        weighted_shap_abs = global_mean_shap_abs * np.abs(pc_loading)
-
-        # Find top features for this PC by weighted absolute SHAP
-        top_indices = np.argsort(np.abs(weighted_shap_abs))[-n_top_features:][::-1]
-        top_feature_names = [feature_names[i] for i in top_indices]
-
-        # Get the weighted SHAP values for these features
-        weighted_shap_selected = weighted_shap[top_indices]
-
-        # Sort by absolute value for the bar plot (but keep sign)
-        abs_sort_idx = np.argsort(np.abs(weighted_shap_selected))
-
-        # Store profile
-        pc_feature_profiles.append({
-            'pc': pc_idx,
-            'explained_var': median_explained_var[pc_idx],
-            'top_features': top_feature_names,
-            'top_indices': top_indices,
-            'weighted_shap': weighted_shap[top_indices],
-            'weighted_shap_sorted': weighted_shap_selected[abs_sort_idx],
-            'top_features_sorted': [top_feature_names[i] for i in abs_sort_idx],
-            'pc_loading': pc_loading[top_indices],
-            'mean_shap': global_mean_shap_signed[top_indices],
-            'abs_shap': global_mean_shap_abs[top_indices]
-        })
-
-    # Step 4: Calculate global axis limits for consistent scaling across all plots
-    all_pc_loadings_vals = []
-    all_signed_shap_vals = []
-    all_weighted_shap_vals = []
-
-    for profile in pc_feature_profiles:
-        all_pc_loadings_vals.extend(profile['pc_loading'])
-        all_signed_shap_vals.extend(profile['mean_shap'])
-        all_weighted_shap_vals.extend(profile['weighted_shap'])
-
-    # Calculate symmetric limits for scatter plots (left column)
-    max_pc_loading = np.abs(all_pc_loadings_vals).max()
-    max_signed_shap = np.abs(all_signed_shap_vals).max()
-    pc_loading_lim = [-max_pc_loading * 1.1, max_pc_loading * 1.1]
-    signed_shap_lim = [-max_signed_shap * 1.1, max_signed_shap * 1.1]
-
-    # Calculate symmetric limits for bar plots (right column)
-    max_weighted_shap = np.abs(all_weighted_shap_vals).max()
-    weighted_shap_lim = [-max_weighted_shap * 1.1, max_weighted_shap * 1.1]
-
-    # Step 5: Create 3 separate plots with 2 components each
+    # Step 3: Create a global color mapping for all features
+    # This ensures each feature gets the same color across all plots
     import os
+    import matplotlib.cm as cm
     base_dir = os.path.dirname(save_path)
+
+    # Create a color map for all features based on their names
+    # Use a larger colormap to avoid repetition
+    unique_features = set()
+    for pc_idx in range(n_components):
+        weighted_shap = global_mean_shap_abs * np.abs(median_pc_loadings[pc_idx, :])
+        top_indices = np.argsort(weighted_shap)[-n_top_features:][::-1]
+        unique_features.update([feature_names[i] for i in top_indices])
+
+    # Sort features alphabetically for consistent coloring
+    unique_features = sorted(list(unique_features))
+
+    # Create color map using Set3 (12 colors) + Paired (12 colors) + Dark2 (8 colors) for distinct, pleasant colors
+    # These colormaps avoid the pink/purple hues and provide better visual separation
+    set3_colors = cm.Set3(np.linspace(0, 1, 12))
+    paired_colors = cm.Paired(np.linspace(0, 1, 12))
+    dark2_colors = cm.Dark2(np.linspace(0, 1, 8))
+    extended_colors = np.vstack([set3_colors, paired_colors, dark2_colors])
+
+    # Map each unique feature to a color
+    feature_color_map = {feat: extended_colors[i % len(extended_colors)]
+                         for i, feat in enumerate(unique_features)}
 
     # Define the 3 output files
     output_files = [
@@ -2508,147 +2464,118 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         if start_pc >= n_components:
             break
 
-        # Create figure with 2 rows and 2 columns
-        fig = plt.figure(figsize=(20, 12))
-        gs = fig.add_gridspec(2, 2, hspace=0.4, wspace=0.4,
-                              width_ratios=[1.2, 1.5])
+        # Create figure with 2 rows (one per component) × 2 columns (scatter + bar)
+        fig = plt.figure(figsize=(18, 12))
+        gs = fig.add_gridspec(2, 2, hspace=0.3, wspace=0.5)
 
         for row_idx, pc_idx in enumerate(range(start_pc, min(end_pc, n_components))):
-            profile = pc_feature_profiles[pc_idx]
-            top_indices = profile['top_indices']
-            top_feature_names = profile['top_features']
-            weighted_shap = profile['weighted_shap']
-            pc_loading = profile['pc_loading']
+            # Calculate weighted SHAP for all features for this component
+            weighted_shap = global_mean_shap_abs * np.abs(median_pc_loadings[pc_idx, :])
 
-            # === Plot 1 (Left): PC Loading vs SHAP importance (with SIGNED SHAP) ===
-            ax1 = fig.add_subplot(gs[row_idx, 0])
+            # Select top n_top_features by weighted SHAP for this component
+            top_indices = np.argsort(weighted_shap)[-n_top_features:][::-1]
 
-            # Scatter plot: PC loading (x) vs SIGNED SHAP (y)
-            signed_shap_vals = global_mean_shap_signed[top_indices]
+            # Extract data for plotting
+            top_feature_names = [feature_names[i] for i in top_indices]
+            pc_loadings_abs = np.abs(median_pc_loadings[pc_idx, top_indices])
+            shap_values = global_mean_shap_abs[top_indices]
+            weighted_shap_values = weighted_shap[top_indices]
 
-            # Color by quadrant
-            colors = []
-            for pc_val, shap_val in zip(pc_loading, signed_shap_vals):
-                if pc_val >= 0 and shap_val >= 0:
-                    colors.append('#2ca02c')  # Green (positive both)
-                elif pc_val < 0 and shap_val < 0:
-                    colors.append('#1f77b4')  # Blue (negative both)
-                elif pc_val >= 0 and shap_val < 0:
-                    colors.append('#ff7f0e')  # Orange
+            # Get colors for these specific features from the global color map
+            colors = [feature_color_map[name] for name in top_feature_names]
+
+            # === LEFT PANEL: Scatter Plot ===
+            ax_scatter = fig.add_subplot(gs[row_idx, 0])
+
+            # Plot points with color encoding
+            for i in range(n_top_features):
+                ax_scatter.scatter(pc_loadings_abs[i], shap_values[i], s=150, alpha=0.7,
+                                 c=[colors[i]], edgecolors='black', linewidth=1)
+
+            # Annotate points with smart positioning to avoid overlap
+            # Get the axis limits to determine relative positioning
+            x_range = pc_loadings_abs.max() - pc_loadings_abs.min()
+            y_range = shap_values.max() - shap_values.min()
+
+            for i, name in enumerate(top_feature_names):
+                # Calculate relative position of point
+                x_rel = (pc_loadings_abs[i] - pc_loadings_abs.min()) / x_range if x_range > 0 else 0.5
+                y_rel = (shap_values[i] - shap_values.min()) / y_range if y_range > 0 else 0.5
+
+                # Choose positioning to avoid edges and overlap
+                # If point is on the right half, put label to the left; otherwise to the right
+                if x_rel > 0.7:
+                    # Point is far right, label to the left
+                    xytext = (-60, 0)
+                    ha = 'right'
                 else:
-                    colors.append('#d62728')  # Red
+                    # Point is left or center, label to the right
+                    xytext = (10, 0)
+                    ha = 'left'
 
-            scatter = ax1.scatter(pc_loading, signed_shap_vals,
-                                s=150, alpha=0.7, c=colors,
-                                edgecolors='black', linewidth=0.5)
+                ax_scatter.annotate(name, (pc_loadings_abs[i], shap_values[i]),
+                                  xytext=xytext, textcoords='offset points',
+                                  fontsize=8, ha=ha, va='center',
+                                  bbox=dict(boxstyle='round,pad=0.3', facecolor='white',
+                                           edgecolor='none', alpha=0.7))
 
-            # Annotate ALL features (not just top 5)
-            for i in range(len(top_indices)):
-                ax1.annotate(top_feature_names[i],
-                            (pc_loading[i], signed_shap_vals[i]),
-                            xytext=(5, 5), textcoords='offset points',
-                            fontsize=8, alpha=0.8)
+            ax_scatter.set_xlabel('Absolute PC Loading', fontsize=11)
+            ax_scatter.set_ylabel('Mean Absolute SHAP', fontsize=11)
+            ax_scatter.set_title(f'PC{pc_idx+1}: Feature Importance vs Component Loading\n'
+                               f'(Top {n_top_features} by Weighted SHAP, Explains {median_explained_var[pc_idx]:.1%} variance)',
+                               fontsize=12, fontweight='bold')
+            ax_scatter.grid(True, alpha=0.3)
 
-            # Add reference lines
-            ax1.axhline(y=0, color='black', linestyle='-', linewidth=0.8, alpha=0.5)
-            ax1.axvline(x=0, color='black', linestyle='-', linewidth=0.8, alpha=0.5)
+            # === RIGHT PANEL: Bar Plot ===
+            ax_bar = fig.add_subplot(gs[row_idx, 1])
 
-            ax1.set_xlabel('PC Loading (Component Weight)', fontsize=11)
-            ax1.set_ylabel('Mean Signed SHAP', fontsize=11)
-            ax1.set_title(f'PC{pc_idx+1}: Loading vs SHAP Importance\n'
-                         f'(Explains {median_explained_var[pc_idx]:.1%} ± {std_explained_var[pc_idx]:.1%} variance)',
-                         fontsize=13, fontweight='bold')
-            ax1.grid(True, alpha=0.3)
-            ax1.spines['top'].set_visible(False)
-            ax1.spines['right'].set_visible(False)
+            # Sort by weighted SHAP for bar plot
+            sort_idx = np.argsort(weighted_shap_values)[::-1]
+            sorted_names = [top_feature_names[i] for i in sort_idx]
+            sorted_weighted = weighted_shap_values[sort_idx]
+            sorted_colors = [colors[i] for i in sort_idx]
 
-            # Apply consistent axis limits
-            ax1.set_xlim(pc_loading_lim)
-            ax1.set_ylim(signed_shap_lim)
+            # Horizontal bar chart with matching colors
+            y_pos = np.arange(len(sorted_names))
+            ax_bar.barh(y_pos, sorted_weighted, alpha=0.7, color=sorted_colors,
+                       edgecolor='black', linewidth=0.5)
 
-            # Add legend for left column (scatter plot)
-            from matplotlib.patches import Patch
-            scatter_legend_elements = [
-                Patch(facecolor='#2ca02c', alpha=0.7, edgecolor='black', linewidth=0.5,
-                      label='Both positive'),
-                Patch(facecolor='#1f77b4', alpha=0.7, edgecolor='black', linewidth=0.5,
-                      label='Both negative'),
-                Patch(facecolor='#ff7f0e', alpha=0.7, edgecolor='black', linewidth=0.5,
-                      label='PC+, SHAP-'),
-                Patch(facecolor='#d62728', alpha=0.7, edgecolor='black', linewidth=0.5,
-                      label='PC-, SHAP+')
-            ]
-            ax1.legend(handles=scatter_legend_elements, loc='upper right', fontsize=8,
-                      framealpha=0.9, edgecolor='gray')
-
-            # === Plot 2 (Right): Weighted SHAP values (signed, sorted by absolute value) ===
-            ax2 = fig.add_subplot(gs[row_idx, 1])
-
-            # Use sorted values
-            weighted_shap_sorted = profile['weighted_shap_sorted']
-            top_features_sorted = profile['top_features_sorted']
-
-            colors_bar = ['#d62728' if v < 0 else '#2ca02c' for v in weighted_shap_sorted]
-            bars = ax2.barh(range(len(weighted_shap_sorted)), weighted_shap_sorted,
-                           color=colors_bar, alpha=0.7, edgecolor='black', linewidth=0.5)
-
-            ax2.set_yticks(range(len(weighted_shap_sorted)))
-            ax2.set_yticklabels(top_features_sorted, fontsize=10)
-            ax2.set_xlabel('Weighted Signed SHAP (SHAP × PC Loading)', fontsize=11)
-            ax2.set_title(f'PC{pc_idx+1}: Feature Profile (Sorted by |Value|)', fontsize=13, fontweight='bold')
-            ax2.axvline(x=0, color='black', linestyle='-', linewidth=0.8)
-            ax2.grid(True, alpha=0.3, axis='x')
-            ax2.spines['top'].set_visible(False)
-            ax2.spines['right'].set_visible(False)
-
-            # Apply consistent axis limits
-            ax2.set_xlim(weighted_shap_lim)
-
-            # Add legend for right column (bar plot)
-            bar_legend_elements = [
-                Patch(facecolor='#2ca02c', alpha=0.7, edgecolor='black', linewidth=0.5,
-                      label='Positive contribution'),
-                Patch(facecolor='#d62728', alpha=0.7, edgecolor='black', linewidth=0.5,
-                      label='Negative contribution')
-            ]
-            ax2.legend(handles=bar_legend_elements, loc='lower right', fontsize=8,
-                      framealpha=0.9, edgecolor='gray')
+            ax_bar.set_yticks(y_pos)
+            ax_bar.set_yticklabels(sorted_names, fontsize=10)
+            ax_bar.invert_yaxis()  # Highest at top
+            ax_bar.set_xlabel('Weighted SHAP (SHAP × |PC Loading|)', fontsize=11)
+            ax_bar.set_title(f'PC{pc_idx+1}: Component-Specific Importance Ranking',
+                           fontsize=12, fontweight='bold')
+            ax_bar.grid(True, alpha=0.3, axis='x')
 
         # Add overall title
-        fig.suptitle(f'Disease Subtype Analysis: PCs {start_pc+1}-{min(end_pc, n_components)}\n'
-                     'Different PCs may represent different disease mechanisms or subtypes',
-                     fontsize=15, fontweight='bold')
+        fig.suptitle(f'PC-SHAP Analysis: Components {start_pc+1}-{min(end_pc, n_components)}',
+                    fontsize=15, fontweight='bold', y=0.995)
 
         plt.savefig(output_file, dpi=300, bbox_inches='tight')
         plt.close()
 
-        print(f"✓ PC-SHAP subtype analysis plot saved to {output_file}")
+        print(f"✓ PC-SHAP analysis plot saved to {output_file}")
 
     # Print summary
-    print(f"\nSubtype Analysis Summary:")
+    print(f"\nPC-SHAP Analysis Summary:")
     print("="*80)
-    for profile in pc_feature_profiles:
-        print(f"\nPC{profile['pc']+1} (explains {profile['explained_var']:.1%} of variance):")
-        print(f"  Top features: {', '.join(profile['top_features'][:5])}")
+    for pc_idx in range(n_components):
+        weighted_shap = global_mean_shap_abs * np.abs(median_pc_loadings[pc_idx, :])
+        top_indices = np.argsort(weighted_shap)[-n_top_features:][::-1]
 
-        # Identify predominant direction
-        pos_count = np.sum(profile['weighted_shap'] > 0)
-        neg_count = np.sum(profile['weighted_shap'] < 0)
-
-        if pos_count > neg_count:
-            print(f"  Predominant direction: POSITIVE ({pos_count}/{len(profile['top_features'])} features)")
-        else:
-            print(f"  Predominant direction: NEGATIVE ({neg_count}/{len(profile['top_features'])} features)")
-
+        print(f"\nPC{pc_idx+1} (explains {median_explained_var[pc_idx]:.1%} variance):")
+        print(f"  Top {n_top_features} features by weighted SHAP:")
+        for rank, idx in enumerate(top_indices, 1):
+            print(f"    {rank:2d}. {feature_names[idx]:45s} "
+                  f"(Weighted: {weighted_shap[idx]:.4f})")
     print("="*80)
 
     # Return analysis results
     return {
-        'pc_profiles': pc_feature_profiles,
+        'global_mean_shap_abs': global_mean_shap_abs,
         'median_pc_loadings': median_pc_loadings,
         'median_explained_var': median_explained_var,
-        'global_mean_shap_signed': global_mean_shap_signed,
-        'global_mean_shap_abs': global_mean_shap_abs,
         'feature_names': feature_names
     }
 # GLOBAL METHODS COMPARISON (LR, Trees, SHAP) - RIDGE PLOTS
