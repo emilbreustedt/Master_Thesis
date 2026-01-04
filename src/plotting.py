@@ -1398,12 +1398,25 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
         max_val = node_values.max()
 
         print(f"    SHAP value range for {cluster_names[cluster_id]}: {min_val:.6f} - {max_val:.6f}")
+        print(f"    Global max SHAP across all clusters: {global_max_shap:.6f}")
 
-        # Normalize to 0-1 range
-        if max_val > min_val:
-            node_values_norm = (node_values - min_val) / (max_val - min_val)
+        # Use percentile-based normalization to ensure full color range utilization
+        # This maps the data to use the full colormap while being robust to outliers
+        vmin = np.percentile(node_values, 5)   # 5th percentile
+        vmax = np.percentile(node_values, 95)  # 95th percentile
+
+        print(f"    Using percentile range for normalization: {vmin:.6f} - {vmax:.6f}")
+
+        # Normalize to 0-1 range using percentile bounds
+        if vmax > vmin:
+            node_values_norm = (node_values - vmin) / (vmax - vmin)
+            # Clip to [0, 1] range to handle values outside percentile bounds
+            node_values_norm = np.clip(node_values_norm, 0, 1)
         else:
+            # If all values are the same, use relative position
             node_values_norm = np.ones_like(node_values) * 0.5
+
+        print(f"    Normalized value range: {node_values_norm.min():.3f} - {node_values_norm.max():.3f}")
 
         # Create subplot axes for this cluster
         subplot_height = 1 / n_clusters
@@ -1439,7 +1452,12 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
         # Try with actual RGB values in 0-1 range
         marker_colors = [cmap(val)[:3] for val in node_values_norm]  # Get RGB only, skip alpha
 
-        print(f"    Applying {len(marker_colors)} markers with color range from {marker_colors[np.argmin(node_values_norm)]} to {marker_colors[np.argmax(node_values_norm)]}")
+        min_color_idx = np.argmin(node_values_norm)
+        max_color_idx = np.argmax(node_values_norm)
+        print(f"    Applying {len(marker_colors)} markers")
+        print(f"    Min color (value={node_values_norm[min_color_idx]:.3f}): RGB={marker_colors[min_color_idx]}")
+        print(f"    Max color (value={node_values_norm[max_color_idx]:.3f}): RGB={marker_colors[max_color_idx]}")
+        print(f"    Sample mid color (value={node_values_norm[len(node_values_norm)//2]:.3f}): RGB={marker_colors[len(marker_colors)//2]}")
 
         # Add all markers at once with precomputed individual colors
         display.add_markers(
@@ -2342,7 +2360,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
     """
     Visualize component-specific feature importance using weighted SHAP values.
 
-    Creates 3 PDFs (component pairs 1-2, 3-4, 5-6), each with dual-panel layouts:
+    Creates one PDF per component, each with dual-panel layout:
     - Left: Scatter plot of |PC Loading| vs Mean Absolute SHAP for top 10 features
     - Right: Bar plot of weighted SHAP (SHAP × |PC loading|) for same top 10 features
 
@@ -2363,7 +2381,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
     feature_names : list or pd.Index
         Names of all features
     save_path : str
-        Base path for saving figures (creates 3 PDFs)
+        Base path for saving figures (creates individual PDFs per component)
     n_components : int, default=6
         Number of principal components to analyze
     n_top_features : int, default=10
@@ -2375,7 +2393,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
 
     Notes:
     ------
-    - Creates 3 PDF files: pc_shap_subtype_1-2.pdf, 3-4.pdf, 5-6.pdf
+    - Creates individual PDF files: pc_shap_subtype_1.pdf, pc_shap_subtype_2.pdf, etc.
     - Features selected per component by SHAP × |PC loading|
     - Different features may appear for different components
     - Scatter plot shows relationship between loading and SHAP
@@ -2449,108 +2467,97 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
     feature_color_map = {feat: extended_colors[i % len(extended_colors)]
                          for i, feat in enumerate(unique_features)}
 
-    # Define the 3 output files
-    output_files = [
-        os.path.join(base_dir, 'pc_shap_subtype_1-2.pdf'),
-        os.path.join(base_dir, 'pc_shap_subtype_3-4.pdf'),
-        os.path.join(base_dir, 'pc_shap_subtype_5-6.pdf')
-    ]
+    # Create one PDF per component
+    for pc_idx in range(n_components):
+        # Define output file for this component
+        output_file = os.path.join(base_dir, f'pc_shap_subtype_{pc_idx+1}.pdf')
 
-    for file_idx, output_file in enumerate(output_files):
-        # Determine which 2 components to plot
-        start_pc = file_idx * 2
-        end_pc = start_pc + 2
+        # Create figure with 2 rows × 1 column (scatter + bar stacked vertically), optimized for A4
+        fig = plt.figure(figsize=(8.3, 11.7))  # A4 dimensions (portrait orientation)
+        gs = fig.add_gridspec(2, 1, hspace=0.4)
 
-        if start_pc >= n_components:
-            break
+        # Calculate weighted SHAP for all features for this component
+        weighted_shap = global_mean_shap_abs * np.abs(median_pc_loadings[pc_idx, :])
 
-        # Create figure with 2 rows (one per component) × 2 columns (scatter + bar)
-        fig = plt.figure(figsize=(18, 12))
-        gs = fig.add_gridspec(2, 2, hspace=0.3, wspace=0.5)
+        # Select top n_top_features by weighted SHAP for this component
+        top_indices = np.argsort(weighted_shap)[-n_top_features:][::-1]
 
-        for row_idx, pc_idx in enumerate(range(start_pc, min(end_pc, n_components))):
-            # Calculate weighted SHAP for all features for this component
-            weighted_shap = global_mean_shap_abs * np.abs(median_pc_loadings[pc_idx, :])
+        # Extract data for plotting
+        top_feature_names = [feature_names[i] for i in top_indices]
+        pc_loadings_abs = np.abs(median_pc_loadings[pc_idx, top_indices])
+        shap_values = global_mean_shap_abs[top_indices]
+        weighted_shap_values = weighted_shap[top_indices]
 
-            # Select top n_top_features by weighted SHAP for this component
-            top_indices = np.argsort(weighted_shap)[-n_top_features:][::-1]
+        # Get colors for these specific features from the global color map
+        colors = [feature_color_map[name] for name in top_feature_names]
 
-            # Extract data for plotting
-            top_feature_names = [feature_names[i] for i in top_indices]
-            pc_loadings_abs = np.abs(median_pc_loadings[pc_idx, top_indices])
-            shap_values = global_mean_shap_abs[top_indices]
-            weighted_shap_values = weighted_shap[top_indices]
+        # === TOP PANEL: Scatter Plot ===
+        ax_scatter = fig.add_subplot(gs[0, 0])
 
-            # Get colors for these specific features from the global color map
-            colors = [feature_color_map[name] for name in top_feature_names]
+        # Plot points with color encoding
+        for i in range(n_top_features):
+            ax_scatter.scatter(pc_loadings_abs[i], shap_values[i], s=150, alpha=0.7,
+                             c=[colors[i]], edgecolors='black', linewidth=1)
 
-            # === LEFT PANEL: Scatter Plot ===
-            ax_scatter = fig.add_subplot(gs[row_idx, 0])
+        # Annotate points with smart positioning to avoid overlap
+        # Get the axis limits to determine relative positioning
+        x_range = pc_loadings_abs.max() - pc_loadings_abs.min()
+        y_range = shap_values.max() - shap_values.min()
 
-            # Plot points with color encoding
-            for i in range(n_top_features):
-                ax_scatter.scatter(pc_loadings_abs[i], shap_values[i], s=150, alpha=0.7,
-                                 c=[colors[i]], edgecolors='black', linewidth=1)
+        for i, name in enumerate(top_feature_names):
+            # Calculate relative position of point
+            x_rel = (pc_loadings_abs[i] - pc_loadings_abs.min()) / x_range if x_range > 0 else 0.5
+            y_rel = (shap_values[i] - shap_values.min()) / y_range if y_range > 0 else 0.5
 
-            # Annotate points with smart positioning to avoid overlap
-            # Get the axis limits to determine relative positioning
-            x_range = pc_loadings_abs.max() - pc_loadings_abs.min()
-            y_range = shap_values.max() - shap_values.min()
+            # Choose positioning to avoid edges and overlap
+            # If point is on the right half, put label to the left; otherwise to the right
+            if x_rel > 0.7:
+                # Point is far right, label to the left
+                xytext = (-60, 0)
+                ha = 'right'
+            else:
+                # Point is left or center, label to the right
+                xytext = (10, 0)
+                ha = 'left'
 
-            for i, name in enumerate(top_feature_names):
-                # Calculate relative position of point
-                x_rel = (pc_loadings_abs[i] - pc_loadings_abs.min()) / x_range if x_range > 0 else 0.5
-                y_rel = (shap_values[i] - shap_values.min()) / y_range if y_range > 0 else 0.5
+            ax_scatter.annotate(name, (pc_loadings_abs[i], shap_values[i]),
+                              xytext=xytext, textcoords='offset points',
+                              fontsize=8, ha=ha, va='center',
+                              bbox=dict(boxstyle='round,pad=0.3', facecolor='white',
+                                       edgecolor='none', alpha=0.7))
 
-                # Choose positioning to avoid edges and overlap
-                # If point is on the right half, put label to the left; otherwise to the right
-                if x_rel > 0.7:
-                    # Point is far right, label to the left
-                    xytext = (-60, 0)
-                    ha = 'right'
-                else:
-                    # Point is left or center, label to the right
-                    xytext = (10, 0)
-                    ha = 'left'
-
-                ax_scatter.annotate(name, (pc_loadings_abs[i], shap_values[i]),
-                                  xytext=xytext, textcoords='offset points',
-                                  fontsize=8, ha=ha, va='center',
-                                  bbox=dict(boxstyle='round,pad=0.3', facecolor='white',
-                                           edgecolor='none', alpha=0.7))
-
-            ax_scatter.set_xlabel('Absolute PC Loading', fontsize=11)
-            ax_scatter.set_ylabel('Mean Absolute SHAP', fontsize=11)
-            ax_scatter.set_title(f'PC{pc_idx+1}: Feature Importance vs Component Loading\n'
-                               f'(Top {n_top_features} by Weighted SHAP, Explains {median_explained_var[pc_idx]:.1%} variance)',
-                               fontsize=12, fontweight='bold')
-            ax_scatter.grid(True, alpha=0.3)
-
-            # === RIGHT PANEL: Bar Plot ===
-            ax_bar = fig.add_subplot(gs[row_idx, 1])
-
-            # Sort by weighted SHAP for bar plot
-            sort_idx = np.argsort(weighted_shap_values)[::-1]
-            sorted_names = [top_feature_names[i] for i in sort_idx]
-            sorted_weighted = weighted_shap_values[sort_idx]
-            sorted_colors = [colors[i] for i in sort_idx]
-
-            # Horizontal bar chart with matching colors
-            y_pos = np.arange(len(sorted_names))
-            ax_bar.barh(y_pos, sorted_weighted, alpha=0.7, color=sorted_colors,
-                       edgecolor='black', linewidth=0.5)
-
-            ax_bar.set_yticks(y_pos)
-            ax_bar.set_yticklabels(sorted_names, fontsize=10)
-            ax_bar.invert_yaxis()  # Highest at top
-            ax_bar.set_xlabel('Weighted SHAP (SHAP × |PC Loading|)', fontsize=11)
-            ax_bar.set_title(f'PC{pc_idx+1}: Component-Specific Importance Ranking',
+        ax_scatter.set_xlabel('Absolute PC Loading', fontsize=11)
+        ax_scatter.set_ylabel('Mean Absolute SHAP', fontsize=11)
+        ax_scatter.set_title(f'PC{pc_idx+1}: Feature Importance vs Component Loading\n'
+                           f'(Top {n_top_features} by Weighted SHAP, Explains {median_explained_var[pc_idx]:.1%} variance)',
                            fontsize=12, fontweight='bold')
-            ax_bar.grid(True, alpha=0.3, axis='x')
+        ax_scatter.grid(True, alpha=0.3)
+
+        # === BOTTOM PANEL: Bar Plot ===
+        ax_bar = fig.add_subplot(gs[1, 0])
+
+        # Sort by weighted SHAP for bar plot
+        sort_idx = np.argsort(weighted_shap_values)[::-1]
+        sorted_names = [top_feature_names[i] for i in sort_idx]
+        sorted_weighted = weighted_shap_values[sort_idx]
+        sorted_colors = [colors[i] for i in sort_idx]
+
+        # Horizontal bar chart with matching colors
+        y_pos = np.arange(len(sorted_names))
+        ax_bar.barh(y_pos, sorted_weighted, alpha=0.7, color=sorted_colors,
+                   edgecolor='black', linewidth=0.5)
+
+        ax_bar.set_yticks(y_pos)
+        ax_bar.set_yticklabels(sorted_names, fontsize=10)
+        ax_bar.invert_yaxis()  # Highest at top
+        ax_bar.set_xlabel('Weighted SHAP (SHAP × |PC Loading|)', fontsize=11)
+        ax_bar.set_title(f'PC{pc_idx+1}: Component-Specific Importance Ranking',
+                       fontsize=12, fontweight='bold')
+        ax_bar.grid(True, alpha=0.3, axis='x')
 
         # Add overall title
-        fig.suptitle(f'PC-SHAP Analysis: Components {start_pc+1}-{min(end_pc, n_components)}',
-                    fontsize=15, fontweight='bold', y=0.995)
+        fig.suptitle(f'PC-SHAP Analysis: Component {pc_idx+1}',
+                    fontsize=14, fontweight='bold', y=0.98)
 
         plt.savefig(output_file, dpi=300, bbox_inches='tight')
         plt.close()
