@@ -1014,32 +1014,39 @@ def plot_shap_generalization_comparison(
     # STEP 2: Select top features based on combined importance
     # =========================================================================
 
-    # Calculate mean importance for each feature in both datasets
-    main_importance = np.mean(main_shap_data, axis=0)
-    gen_importance = np.mean(gen_shap_data, axis=0)
+    # Calculate statistics for each feature in both datasets
+    main_mean = np.mean(main_shap_data, axis=0)
+    main_median = np.median(main_shap_data, axis=0)
+    main_std = np.std(main_shap_data, axis=0)
 
-    # Combined importance (average of both)
-    combined_importance = (main_importance + gen_importance) / 2
+    gen_mean = np.mean(gen_shap_data, axis=0)
+    gen_median = np.median(gen_shap_data, axis=0)
+    gen_std = np.std(gen_shap_data, axis=0)
 
-    # Print all features sorted by combined importance (descending)
-    print(f"\n{'='*80}")
-    print("Average Absolute SHAP Values by Feature (Descending Order)")
-    print(f"{'='*80}")
+    # Combined importance (average of means for sorting)
+    combined_importance = (main_mean + gen_mean) / 2
+
+    # Print detailed statistics for all features sorted by combined importance (descending)
+    print(f"\n{'='*120}")
+    print("SHAP Value Statistics: Main vs Generalization Dataset (Descending Order)")
+    print(f"{'='*120}")
 
     # Sort all features by combined importance (descending)
     all_sorted_indices = np.argsort(combined_importance)[::-1]
 
-    print(f"\n{'Rank':<6}{'Feature':<45}{'Main':<12}{'Gen':<12}{'Combined':<12}")
-    print(f"{'-'*6}{'-'*45}{'-'*12}{'-'*12}{'-'*12}")
+    print(f"\n{'Rank':<6}{'Feature':<35}{'Main Mean':<12}{'Main Med':<12}{'Main Std':<12}{'Gen Mean':<12}{'Gen Med':<12}{'Gen Std':<12}")
+    print(f"{'-'*6}{'-'*35}{'-'*12}{'-'*12}{'-'*12}{'-'*12}{'-'*12}{'-'*12}")
 
     for rank, idx in enumerate(all_sorted_indices, 1):
         feature_name = feature_names[idx]
-        main_val = main_importance[idx]
-        gen_val = gen_importance[idx]
-        combined_val = combined_importance[idx]
-        print(f"{rank:<6}{feature_name:<45}{main_val:<12.6f}{gen_val:<12.6f}{combined_val:<12.6f}")
+        print(f"{rank:<6}{feature_name:<35}{main_mean[idx]:<12.6f}{main_median[idx]:<12.6f}{main_std[idx]:<12.6f}"
+              f"{gen_mean[idx]:<12.6f}{gen_median[idx]:<12.6f}{gen_std[idx]:<12.6f}")
 
-    print(f"\n{'='*80}\n")
+    print(f"\n{'='*120}\n")
+
+    # For backward compatibility with existing code
+    main_importance = main_mean
+    gen_importance = gen_mean
 
     # Get indices of top N features (sorted descending by importance)
     top_feature_indices = np.argsort(combined_importance)[-n_top_features:][::-1]
