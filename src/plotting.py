@@ -941,6 +941,271 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     }
 
 
+def plot_shap_generalization_comparison(
+    main_shap_results,
+    gen_shap_results,
+    feature_names,
+    save_path,
+    n_top_features=15,
+    vertical_spacing=0.5,
+    ridge_height=0.4
+):
+    """
+    Create ridge plot comparing SHAP value distributions between main and generalization datasets.
+
+    Shows overlapping KDE curves for each feature across datasets, with:
+    - Main dataset (blue)
+    - Generalization dataset (orange)
+
+    Parameters:
+    -----------
+    main_shap_results : list of dict
+        SHAP results from main analysis (100 splits)
+    gen_shap_results : list of dict
+        SHAP results from generalization dataset (100 splits)
+    feature_names : list
+        Names of all features (58 brain regions)
+    save_path : str
+        Path to save the figure
+    n_top_features : int
+        Number of top features to display (default: 15)
+    vertical_spacing : float
+        Vertical space between feature rows (default: 0.5)
+    ridge_height : float
+        Maximum height of each ridge curve (default: 0.4)
+    """
+    print("Creating SHAP generalization comparison ridge plot...")
+
+    # =========================================================================
+    # STEP 1: Extract and aggregate SHAP values from both datasets
+    # =========================================================================
+
+    # Aggregate SHAP values: compute mean absolute SHAP per feature across all splits
+    def aggregate_shap_values(shap_results):
+        """Extract all test SHAP values and compute mean absolute value per feature."""
+        all_shap_values = []
+
+        for split_result in shap_results:
+            if 'shap_values_test' in split_result:
+                shap_test = split_result['shap_values_test']
+                # Take absolute values
+                all_shap_values.append(np.abs(shap_test))
+
+        if len(all_shap_values) == 0:
+            return None
+
+        # Concatenate all samples from all splits
+        all_shap_concat = np.vstack(all_shap_values)  # Shape: (total_samples, n_features)
+
+        # Return all samples for each feature (for KDE)
+        return all_shap_concat
+
+    main_shap_data = aggregate_shap_values(main_shap_results)
+    gen_shap_data = aggregate_shap_values(gen_shap_results)
+
+    if main_shap_data is None or gen_shap_data is None:
+        print("Error: Could not extract SHAP values from results")
+        return
+
+    print(f"  - Main dataset: {main_shap_data.shape[0]} samples × {main_shap_data.shape[1]} features")
+    print(f"  - Generalization dataset: {gen_shap_data.shape[0]} samples × {gen_shap_data.shape[1]} features")
+
+    # =========================================================================
+    # STEP 2: Select top features based on combined importance
+    # =========================================================================
+
+    # Calculate mean importance for each feature in both datasets
+    main_importance = np.mean(main_shap_data, axis=0)
+    gen_importance = np.mean(gen_shap_data, axis=0)
+
+    # Combined importance (average of both)
+    combined_importance = (main_importance + gen_importance) / 2
+
+    # Print all features sorted by combined importance (descending)
+    print(f"\n{'='*80}")
+    print("Average Absolute SHAP Values by Feature (Descending Order)")
+    print(f"{'='*80}")
+
+    # Sort all features by combined importance (descending)
+    all_sorted_indices = np.argsort(combined_importance)[::-1]
+
+    print(f"\n{'Rank':<6}{'Feature':<45}{'Main':<12}{'Gen':<12}{'Combined':<12}")
+    print(f"{'-'*6}{'-'*45}{'-'*12}{'-'*12}{'-'*12}")
+
+    for rank, idx in enumerate(all_sorted_indices, 1):
+        feature_name = feature_names[idx]
+        main_val = main_importance[idx]
+        gen_val = gen_importance[idx]
+        combined_val = combined_importance[idx]
+        print(f"{rank:<6}{feature_name:<45}{main_val:<12.6f}{gen_val:<12.6f}{combined_val:<12.6f}")
+
+    print(f"\n{'='*80}\n")
+
+    # Get indices of top N features (sorted descending by importance)
+    top_feature_indices = np.argsort(combined_importance)[-n_top_features:][::-1]
+
+    # Get feature names (already in descending order - highest first for plotting at top)
+    top_features = [feature_names[i] for i in top_feature_indices]
+
+    print(f"  - Selected top {n_top_features} features by combined importance")
+    print(f"  - Top feature: {top_features[0]} (mean |SHAP|: Main={main_importance[top_feature_indices[0]]:.4f}, Gen={gen_importance[top_feature_indices[0]]:.4f})")
+
+    # =========================================================================
+    # STEP 3: Setup figure and axes
+    # =========================================================================
+
+    figsize = (14, max(8, n_top_features * 0.6))
+    fig, ax = plt.subplots(figsize=figsize)
+
+    # Define colors for datasets
+    dataset_colors = {
+        'Main': '#3498db',      # Blue
+        'Generalization': '#e67e22'  # Orange
+    }
+
+    dataset_alphas = {
+        'Main': 0.6,
+        'Generalization': 0.5
+    }
+
+    # =========================================================================
+    # STEP 4: Create KDE curves for each feature and dataset
+    # =========================================================================
+
+    y_positions = np.arange(n_top_features) * vertical_spacing
+
+    # Determine x-axis range based on actual data
+    all_values = np.concatenate([
+        main_shap_data[:, top_feature_indices].flatten(),
+        gen_shap_data[:, top_feature_indices].flatten()
+    ])
+    x_min, x_max = 0, np.percentile(all_values, 99.5)  # Use 99.5th percentile to avoid outliers
+    x_range = np.linspace(x_min, x_max, 200)
+
+    for feat_idx, (feature, feat_data_idx) in enumerate(zip(top_features, top_feature_indices)):
+        y_baseline = y_positions[feat_idx]
+
+        # Plot KDE for main dataset
+        main_values = main_shap_data[:, feat_data_idx]
+        gen_values = gen_shap_data[:, feat_data_idx]
+
+        for dataset_name, values, color, alpha in [
+            ('Main', main_values, dataset_colors['Main'], dataset_alphas['Main']),
+            ('Generalization', gen_values, dataset_colors['Generalization'], dataset_alphas['Generalization'])
+        ]:
+            # Handle edge cases
+            if len(values) < 2:
+                print(f"  Warning: {dataset_name} has <2 samples for {feature}, skipping")
+                continue
+
+            # Check if all values are identical (KDE would fail)
+            if np.std(values) < 1e-10:
+                # Draw a vertical line instead
+                mean_val = np.mean(values)
+                ax.plot([mean_val, mean_val],
+                       [y_baseline, y_baseline + ridge_height],
+                       color=color,
+                       linewidth=2,
+                       alpha=alpha)
+                continue
+
+            # Create KDE
+            try:
+                kde = stats.gaussian_kde(values, bw_method='scott')
+                density = kde(x_range)
+
+                # Normalize density to ridge_height
+                density_scaled = (density / density.max()) * ridge_height
+
+                # Create filled polygon
+                vertices = [(x_range[0], y_baseline)]
+                for x, y in zip(x_range, y_baseline + density_scaled):
+                    vertices.append((x, y))
+                vertices.append((x_range[-1], y_baseline))
+
+                poly = Polygon(
+                    vertices,
+                    facecolor=color,
+                    edgecolor=color,
+                    alpha=alpha,
+                    linewidth=1.5
+                )
+                ax.add_patch(poly)
+
+                # Add vertical line at mean
+                mean_val = np.mean(values)
+                ax.plot([mean_val, mean_val],
+                       [y_baseline, y_baseline + ridge_height],
+                       color=color,
+                       linewidth=2,
+                       alpha=0.9,
+                       linestyle='--')
+
+            except Exception as e:
+                print(f"  Warning: KDE failed for {feature} - {dataset_name}: {e}")
+                continue
+
+    # =========================================================================
+    # STEP 5: Format axes and labels
+    # =========================================================================
+
+    # Set y-axis labels (feature names)
+    ax.set_yticks(y_positions)
+    ax.set_yticklabels(top_features, fontsize=10)
+
+    # Set x-axis
+    ax.set_xlabel('Absolute SHAP Value', fontsize=12, fontweight='bold')
+    ax.set_xlim(x_min - 0.005, x_max * 1.05)
+
+    # Remove y-axis label
+    ax.set_ylabel('')
+
+    # Set y-limits with padding
+    ax.set_ylim(-0.3, y_positions[-1] + ridge_height + 0.3)
+
+    # Add grid for readability
+    ax.grid(axis='x', alpha=0.3, linestyle='--')
+    ax.set_axisbelow(True)
+
+    # Title
+    ax.set_title(
+        'SHAP Value Distributions: Main Analysis vs Generalization Dataset\n'
+        f'Ridge Plot Showing Top {n_top_features} Features',
+        fontsize=14,
+        fontweight='bold',
+        pad=20
+    )
+
+    # =========================================================================
+    # STEP 6: Create legend
+    # =========================================================================
+
+    from matplotlib.patches import Patch
+    legend_elements = [
+        Patch(facecolor=dataset_colors['Main'], alpha=dataset_alphas['Main'],
+              edgecolor=dataset_colors['Main'], label='Main Dataset'),
+        Patch(facecolor=dataset_colors['Generalization'], alpha=dataset_alphas['Generalization'],
+              edgecolor=dataset_colors['Generalization'], label='Generalization Dataset')
+    ]
+    ax.legend(
+        handles=legend_elements,
+        loc='upper right',
+        frameon=True,
+        framealpha=0.9,
+        fontsize=11
+    )
+
+    # =========================================================================
+    # STEP 7: Save figure
+    # =========================================================================
+
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
+    plt.close()
+
+    print(f"✓ Ridge plot saved to {save_path}")
+
+
 # ============================================================================
 # 4. CLUSTERING ANALYSIS PLOTTING FUNCTIONS
 # ============================================================================
