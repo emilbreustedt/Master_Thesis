@@ -1,25 +1,31 @@
-Fokus halten auf einzelne Prediction.
-
 # General
-1. Generalization inkl. Text (mehr in generalisationsdatensatz?:
-Training auf generalisierungsdaten(Adni) test sind andere. 
-mehr da leicht nach Onset.
 
-4. Related work Teil umschreiben, weniger Daten beschreiben, mehr Sinn un Zweck
-5. TODOS abarbeiten
-6. Plots frisieren und einbauen (Top 10 always, inkl. Flowchart)
-7. Result Teil fertig schreiben (plots erklären) 
-8. Discussion schreiben
+Cluster plots updaten --> zahlen & Maj/Min
+
+Kommentare Julius 2.
+
+Brain plot
+
+Diskussion: 
+Clusterig überarbeiten
+Leicht oder schwierig könnte auch segementierung Qualität zeigen
+
+Plots: Captions checken, ist der Plot lesbar ? 
+
+Clusterig überarbeiten
+
+Decision Plot mit einem Patienten.
+
+Subtypen ungleich verteilt, (limitation) kann gefunden werden.
+eher: Unterschiede in den Komponenten als direkte Subtypen. 
+
+Generalisierung Unterklassen ?
+Sonst: Unterschiedlich viele in den Subsets
+
+Diskussion kürzen/straffen. 
+automatischer Übergang. 
+
+Methoden einleitendes Kapitel: 
+Warum für unser Problem das richtige ?
+
 9. Code & Repo schick machen
-
-Shap vs. Feature values: Andere features oder Gradienten ? --> Wofür ? 
-
-# Coden
-Evtl. Modellvergleich 2 Modelle, gleiche Prediciton ?
-
-# Schreiben
-3 Analyse Teile genauer festlegen & beschreiben.
-
-# Fragen
-Generalizability ? 
-Archive --> Under Review. 

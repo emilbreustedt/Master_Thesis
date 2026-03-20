@@ -59,10 +59,11 @@ def plot_confusion_matrix(cm, title, save_path, labels=None):
         xticklabels=labels,
         yticklabels=['Actual Negative', 'Actual Positive']
     )
-    plt.title(title)
-    plt.ylabel('Actual label')
-    plt.xlabel('Predicted label')
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.title(title, fontsize=14, fontweight='bold')
+    plt.ylabel('Actual label', fontsize=11)
+    plt.xlabel('Predicted label', fontsize=11)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -90,9 +91,9 @@ def plot_confusion_matrices_comparison(cm_model, cm_voting, save_path):
         yticklabels=['Actual Negative', 'Actual Positive'],
         ax=axes[0]
     )
-    axes[0].set_title('Confusion Matrix - Model')
-    axes[0].set_xlabel('Predicted Label')
-    axes[0].set_ylabel('True Label')
+    axes[0].set_title('Confusion Matrix - Model', fontsize=12, fontweight='bold')
+    axes[0].set_xlabel('Predicted Label', fontsize=11)
+    axes[0].set_ylabel('True Label', fontsize=11)
 
     sns.heatmap(
         cm_voting,
@@ -103,11 +104,12 @@ def plot_confusion_matrices_comparison(cm_model, cm_voting, save_path):
         yticklabels=['Actual Negative', 'Actual Positive'],
         ax=axes[1]
     )
-    axes[1].set_title('Confusion Matrix - SHAP-Voting')
-    axes[1].set_xlabel('Predicted Label')
-    axes[1].set_ylabel('True Label')
+    axes[1].set_title('Confusion Matrix - SHAP-Voting', fontsize=12, fontweight='bold')
+    axes[1].set_xlabel('Predicted Label', fontsize=11)
+    axes[1].set_ylabel('True Label', fontsize=11)
 
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -129,12 +131,13 @@ def plot_voting_performance(thetas, accs, aucs, save_path):
     plt.figure(figsize=(10, 6))
     plt.plot(thetas, accs, label="Accuracy", color="blue")
     plt.plot(thetas, aucs, label="AUC", color="red")
-    plt.xlabel("Theta")
-    plt.ylabel("Performance")
-    plt.title("SHAP Voting Performance for different thresholds")
-    plt.legend()
+    plt.xlabel("Theta", fontsize=11)
+    plt.ylabel("Performance", fontsize=11)
+    plt.title("SHAP Voting Performance for Different Thresholds", fontsize=14, fontweight='bold')
+    plt.legend(fontsize=10)
     plt.grid(True)
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 def plot_shap_violin(shap_values, features, feature_names, title, save_path, max_display=10, normalize=True):
@@ -179,14 +182,15 @@ def plot_shap_violin(shap_values, features, feature_names, title, save_path, max
         plot_type="layered_violin",
         show=False
     )
-    plt.title(title)
+    plt.title(title, fontsize=14, fontweight='bold')
 
     # Set symmetric x-axis limits based on SHAP values
     max_abs_shap = np.abs(shap_values).max()
     padding = max_abs_shap * 0.1  # Add 10% padding
     plt.xlim(-max_abs_shap - padding, max_abs_shap + padding)
 
-    plt.savefig(save_path, bbox_inches='tight')
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
 
 
@@ -220,8 +224,9 @@ def plot_shap_decision(expected_value, shap_values, feature_names, title, save_p
         highlight=highlight,
         show=False
     )
-    plt.title(title)
-    plt.savefig(save_path, bbox_inches='tight')
+    plt.title(title, fontsize=14, fontweight='bold')
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
 
 
@@ -352,7 +357,7 @@ def plot_model_performance_lines(metrics_df, save_path,
 
     ax1.set_xlabel('Split', fontsize=14)
     ax1.set_ylabel('Test AUC', fontsize=14)
-    ax1.set_title('Test AUC Across All Splits for All Models', fontsize=16, fontweight='bold')
+    ax1.set_title('Test AUC Across Splits', fontsize=16, fontweight='bold')
     ax1.legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=10)
     ax1.grid(True, alpha=0.3)
     ax1.axhline(y=reference_auc, color='red', linestyle='--', linewidth=2,
@@ -381,7 +386,7 @@ def plot_model_performance_lines(metrics_df, save_path,
 
     ax2.set_xlabel('Split', fontsize=14)
     ax2.set_ylabel('Test Accuracy', fontsize=14)
-    ax2.set_title('Test Accuracy Across All Splits for All Models', fontsize=16, fontweight='bold')
+    ax2.set_title('Test Accuracy Across Splits', fontsize=16, fontweight='bold')
     ax2.legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=10)
     ax2.grid(True, alpha=0.3)
     ax2.axhline(y=reference_acc, color='pink', linestyle='--', linewidth=2,
@@ -421,7 +426,7 @@ def plot_model_performance_violinplots(metrics_df, save_path,
     # Violin plot for Test AUC
     ax1 = axes[0]
     sns.violinplot(data=metrics_df, x='model_name', y='test_auc', ax=ax1, inner='box')
-    ax1.set_title('Distribution of Test AUC Across All Splits by Model',
+    ax1.set_title('Test AUC Distribution by Model',
                   fontsize=14, fontweight='bold')
     ax1.set_xlabel('Model', fontsize=12)
     ax1.set_ylabel('Test AUC', fontsize=12)
@@ -436,7 +441,7 @@ def plot_model_performance_violinplots(metrics_df, save_path,
     # Violin plot for Test Accuracy
     ax2 = axes[1]
     sns.violinplot(data=metrics_df, x='model_name', y='test_accuracy', ax=ax2, inner='box')
-    ax2.set_title('Distribution of Test Accuracy Across All Splits by Model',
+    ax2.set_title('Test Accuracy Distribution by Model',
                   fontsize=14, fontweight='bold')
     ax2.set_xlabel('Model', fontsize=12)
     ax2.set_ylabel('Test Accuracy', fontsize=12)
@@ -574,8 +579,7 @@ def plot_shap_feature_consistency(all_shap_results, metrics_df, feature_names, s
 
         ax1.set_xlabel('Feature Usage Deviation from Consensus', fontsize=12)
         ax1.set_ylabel('Test AUC', fontsize=12)
-        ax1.set_title('Model Performance vs Feature Usage Consistency\n'
-                     'Do models using different features perform better or worse?',
+        ax1.set_title('Model Performance vs Feature Usage Consistency',
                      fontsize=13, fontweight='bold')
         ax1.grid(True, alpha=0.3)
         ax1.legend(loc='lower right')
@@ -622,8 +626,7 @@ def plot_shap_feature_consistency(all_shap_results, metrics_df, feature_names, s
         ax2.set_yticks(y_pos)
         ax2.set_yticklabels(feature_labels, fontsize=10)
         ax2.set_xlabel('Mean Absolute SHAP Value', fontsize=12)
-        ax2.set_title(f'Top {n_top_features} Features Distinguishing Performance\n'
-                     'Which features do high/low performers value differently?',
+        ax2.set_title(f'Top {n_top_features} Features Distinguishing Performance',
                      fontsize=13, fontweight='bold')
         ax2.grid(axis='x', alpha=0.3)
         ax2.legend(loc='lower right', fontsize=9)
@@ -769,7 +772,7 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
     corr1 = merged_df['test_auc'].corr(merged_df['mad'])
     ax1.set_xlabel('Test AUC', fontsize=12)
     ax1.set_ylabel('Mean Absolute Deviation', fontsize=12)
-    ax1.set_title(f'AUC vs SHAP Deviation\nCorrelation: {corr1:.3f}',
+    ax1.set_title('AUC vs SHAP Deviation',
                   fontsize=14, fontweight='bold')
     ax1.grid(True, alpha=0.3)
     ax1.legend()
@@ -861,7 +864,7 @@ def plot_auc_vs_shap_deviation(all_shap_results, metrics_df, feature_names, save
 
         ax1b.set_xlabel('Sample MAD from Split Mean', fontsize=12)
         ax1b.set_ylabel('Prediction Confidence (1 - |prob - label|)', fontsize=12)
-        ax1b.set_title(f'Fine-Grained: Sample-Level Confidence vs SHAP Deviation\nCorrelation: {corr_fine:.3f}',
+        ax1b.set_title('Sample-Level Confidence vs SHAP Deviation',
                       fontsize=14, fontweight='bold')
         ax1b.set_ylim(-0.05, 1.05)
         ax1b.grid(True, alpha=0.3)
@@ -1051,17 +1054,20 @@ def plot_shap_generalization_comparison(
     # Get indices of top N features (sorted descending by importance)
     top_feature_indices = np.argsort(combined_importance)[-n_top_features:][::-1]
 
-    # Get feature names (already in descending order - highest first for plotting at top)
-    top_features = [feature_names[i] for i in top_feature_indices]
+    # Get feature names - REVERSE order so highest importance is at top of plot
+    top_features = [feature_names[i] for i in top_feature_indices[::-1]]
+    top_feature_indices = top_feature_indices[::-1]
 
     print(f"  - Selected top {n_top_features} features by combined importance")
-    print(f"  - Top feature: {top_features[0]} (mean |SHAP|: Main={main_importance[top_feature_indices[0]]:.4f}, Gen={gen_importance[top_feature_indices[0]]:.4f})")
+    print(f"  - Top feature: {feature_names[np.argsort(combined_importance)[-1]]} (mean |SHAP|: Main={main_importance[np.argsort(combined_importance)[-1]]:.4f}, Gen={gen_importance[np.argsort(combined_importance)[-1]]:.4f})")
 
     # =========================================================================
     # STEP 3: Setup figure and axes
     # =========================================================================
 
-    figsize = (14, max(8, n_top_features * 0.6))
+    # Optimize for A4: A4 is 8.27" x 11.69" in portrait
+    # Use narrower width for better fit and adjust height based on features
+    figsize = (8.0, max(6, n_top_features * 0.45))
     fig, ax = plt.subplots(figsize=figsize)
 
     # Define colors for datasets
@@ -1156,12 +1162,12 @@ def plot_shap_generalization_comparison(
     # STEP 5: Format axes and labels
     # =========================================================================
 
-    # Set y-axis labels (feature names)
+    # Set y-axis labels (feature names) - optimized for A4
     ax.set_yticks(y_positions)
-    ax.set_yticklabels(top_features, fontsize=10)
+    ax.set_yticklabels(top_features, fontsize=9)
 
     # Set x-axis
-    ax.set_xlabel('Absolute SHAP Value', fontsize=12, fontweight='bold')
+    ax.set_xlabel('Absolute SHAP Value', fontsize=11, fontweight='bold')
     ax.set_xlim(x_min - 0.005, x_max * 1.05)
 
     # Remove y-axis label
@@ -1174,13 +1180,12 @@ def plot_shap_generalization_comparison(
     ax.grid(axis='x', alpha=0.3, linestyle='--')
     ax.set_axisbelow(True)
 
-    # Title
+    # Title - optimized for A4
     ax.set_title(
-        'SHAP Value Distributions: Main Analysis vs Generalization Dataset\n'
-        f'Ridge Plot Showing Top {n_top_features} Features',
-        fontsize=14,
+        f'SHAP Value Distributions: Main vs Generalization Dataset',
+        fontsize=12,
         fontweight='bold',
-        pad=20
+        pad=15
     )
 
     # =========================================================================
@@ -1196,10 +1201,10 @@ def plot_shap_generalization_comparison(
     ]
     ax.legend(
         handles=legend_elements,
-        loc='upper right',
+        loc='lower right',
         frameon=True,
         framealpha=0.9,
-        fontsize=11
+        fontsize=9
     )
 
     # =========================================================================
@@ -1319,7 +1324,7 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path,
     ax1b.legend(fontsize=10)
     ax1b.grid(True, alpha=0.3, axis='y')
 
-    plt.suptitle('Clustering Performance Overview (Positive Samples Only)', fontsize=15, fontweight='bold', y=1.02)
+    plt.suptitle('Clustering Performance Overview', fontsize=15, fontweight='bold', y=1.02)
     plt.tight_layout()
     plt.savefig(performance_save_path, dpi=300, bbox_inches='tight')
     plt.close()
@@ -1349,7 +1354,7 @@ def plot_clustering_with_model_performance(clustering_df, metrics_df, save_path,
 
     ax2.set_xlabel('Training BIC Score (Positive Samples)', fontsize=12)
     ax2.set_ylabel('Test BIC Score (Positive Samples)', fontsize=12)
-    ax2.set_title(f'Train vs Test Clustering Performance\nCorrelation: {corr:.3f}',
+    ax2.set_title('Train vs Test Clustering Performance',
                   fontsize=14, fontweight='bold')
     ax2.legend(fontsize=10)
     ax2.grid(True, alpha=0.3)
@@ -1516,8 +1521,7 @@ def plot_cluster_subtype_features(clustering_results, shap_results, feature_name
     ax.xaxis.set_major_formatter(FuncFormatter(abs_formatter))
 
     # Add title
-    ax.set_title(f'Cluster Comparison: Feature Importance\n'
-                f'(Union of Top {n_top_features} Features from Each Cluster)',
+    ax.set_title('Cluster Comparison: Feature Importance',
                 fontsize=14, fontweight='bold', pad=20)
 
     # Add grid for better readability (only vertical lines)
@@ -1544,7 +1548,8 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
     Create 3D brain visualizations showing mean absolute SHAP values for each cluster.
 
     Uses nilearn to visualize brain regions with SHAP importance mapped to anatomical locations.
-    Creates separate plots for each cluster (Majority and Minority).
+    Creates a single figure with subplots for Majority and Minority clusters, using global
+    normalization so differences between clusters are visible.
 
     Parameters:
     -----------
@@ -1555,33 +1560,41 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
     feature_names : list
         Feature names (should contain brain region identifiers)
     save_path : str
-        Path to save the figure (will create separate files for each cluster)
+        Path to save the figure
 
     Note:
     -----
     Requires nilearn to be installed: pip install nilearn
     """
+    import matplotlib.cm as cm
+    import matplotlib.colors as mcolors
+    from mpl_toolkits.axes_grid1 import make_axes_locatable
 
     print("  Creating brain visualizations for cluster subtypes...")
 
     # Aggregate SHAP values by cluster across all splits
+    # clusters_test already contains only positive sample cluster assignments (from clustering.py)
     cluster_shap_data = {}
 
     for clust_res, shap_res in zip(clustering_results, shap_results):
         if 'clusters_test' not in clust_res or 'shap_values_test' not in shap_res:
             continue
 
-        clusters = clust_res['clusters_test']
+        clusters = clust_res['clusters_test']  # Already only positive samples
         shap_values_all = shap_res['shap_values_test']
         test_labels = shap_res['test_labels']
 
-        # Filter SHAP values for positive samples only
+        # Get SHAP values for positive samples only
         positive_mask = test_labels == 1
         shap_values_positive = shap_values_all[positive_mask]
 
+        # clusters and shap_values_positive should have the same length
+        if len(clusters) != len(shap_values_positive):
+            print(f"  Warning: Mismatch in lengths - clusters: {len(clusters)}, shap_positive: {len(shap_values_positive)}")
+            continue
+
         # Group SHAP values by cluster
-        unique_clusters = np.unique(clusters)
-        for cluster_id in unique_clusters:
+        for cluster_id in np.unique(clusters):
             if cluster_id not in cluster_shap_data:
                 cluster_shap_data[cluster_id] = []
 
@@ -1589,9 +1602,10 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
             cluster_mask = clusters == cluster_id
             cluster_shaps = shap_values_positive[cluster_mask]
 
-            # Calculate mean absolute SHAP for this cluster
-            mean_abs_shap = np.abs(cluster_shaps).mean(axis=0)
-            cluster_shap_data[cluster_id].append(mean_abs_shap)
+            if len(cluster_shaps) > 0:
+                # Calculate mean absolute SHAP for this cluster
+                mean_abs_shap = np.abs(cluster_shaps).mean(axis=0)
+                cluster_shap_data[cluster_id].append(mean_abs_shap)
 
     if len(cluster_shap_data) == 0:
         print("  Warning: No cluster data available for brain visualization")
@@ -1609,158 +1623,130 @@ def plot_cluster_brain_visualization(clustering_results, shap_results, feature_n
         print("  Warning: Could not map features to brain regions for visualization")
         return
 
-    # Get sorted cluster IDs (largest to smallest)
+    # Get sorted cluster IDs (0 = Majority, 1 = Minority after relabeling in clustering.py)
     sorted_cluster_ids = sorted(cluster_shap_data.keys())
-    n_clusters = min(len(sorted_cluster_ids), 2)  # Show max 2 clusters
+    n_clusters = min(len(sorted_cluster_ids), 2)
 
-    # Create cluster names
-    cluster_names = {}
-    for idx, cid in enumerate(sorted_cluster_ids):
-        if idx == 0:
-            cluster_names[cid] = "Majority Cluster"
-        elif idx == 1:
-            cluster_names[cid] = "Minority Cluster"
-        else:
-            cluster_names[cid] = f"Cluster {cid}"
+    # Create cluster names (0 = Majority, 1 = Minority based on clustering.py relabeling)
+    cluster_names = {0: "Majority Cluster", 1: "Minority Cluster"}
 
-    # Calculate global maximum SHAP value across all clusters for normalization
-    global_max_shap = 0
+    # Collect all mapped SHAP values across both clusters for GLOBAL normalization
+    all_mapped_values = []
+    cluster_data = {}
+
     for cluster_id in sorted_cluster_ids[:n_clusters]:
         shap_values = cluster_mean_shap[cluster_id]
-        # Get only the SHAP values for mapped brain regions
-        mapped_shap_values = []
-        for i, feature in enumerate(feature_names):
-            if feature in brain_regions:
-                mapped_shap_values.append(shap_values[i])
-        if len(mapped_shap_values) > 0:
-            global_max_shap = max(global_max_shap, np.max(mapped_shap_values))
-
-    # Create single plot with both clusters as subplots
-    import os
-    from matplotlib.lines import Line2D
-
-    # Create figure with subplots for each cluster (2 rows, 1 column)
-    fig = plt.figure(figsize=(16, 16))
-
-    for idx, cluster_id in enumerate(sorted_cluster_ids[:n_clusters]):
-        # Get SHAP values for this cluster
-        shap_values = cluster_mean_shap[cluster_id]
-
-        # Prepare data for nilearn
         coords = []
         node_values = []
+        mapped_features = []
 
         for i, feature in enumerate(feature_names):
             if feature in brain_regions:
                 coords.append(brain_regions[feature])
                 node_values.append(shap_values[i])
+                mapped_features.append((feature, shap_values[i]))
 
-        print(f"  Processing {cluster_names[cluster_id]}: {len(coords)} brain regions mapped")
+        if len(coords) > 0:
+            coords = np.array(coords)
+            node_values = np.array(node_values)
+            cluster_data[cluster_id] = {'coords': coords, 'values': node_values}
+            all_mapped_values.extend(node_values.tolist())
 
-        if len(coords) == 0:
-            print(f"  Warning: No brain regions mapped for {cluster_names[cluster_id]}")
+            # Debug: print sum of SHAP values per cluster
+            print(f"  Cluster {cluster_id} ({cluster_names.get(cluster_id, 'Unknown')}): "
+                  f"sum={node_values.sum():.4f}, mean={node_values.mean():.6f}, max={node_values.max():.6f}")
+
+            # Print top 5 features for this cluster with their coordinates
+            sorted_features = sorted(mapped_features, key=lambda x: x[1], reverse=True)[:5]
+            print(f"    Top 5 features:")
+            for f, v in sorted_features:
+                coord = brain_regions.get(f, "unmapped")
+                print(f"      {f}: {v:.4f} at {coord}")
+
+    if len(all_mapped_values) == 0:
+        print("  Warning: No brain regions could be mapped")
+        return
+
+    # GLOBAL normalization so clusters are comparable
+    all_values_array = np.array(all_mapped_values)
+    global_min = 0.0
+    global_max = np.percentile(all_values_array, 90)  # 90th percentile
+
+    print(f"  Global color range (0-90th pctl): {global_min:.6f} - {global_max:.6f}")
+
+    # Colormap
+    cmap = cm.get_cmap('YlOrRd')  # Yellow-Orange-Red: light=low, dark=high
+    norm = mcolors.Normalize(vmin=global_min, vmax=global_max)
+
+    # Create figure - smaller to fit LaTeX page
+    fig = plt.figure(figsize=(6.5, 8))
+
+    from matplotlib.gridspec import GridSpec
+    gs = GridSpec(n_clusters, 1, figure=fig, hspace=0.25, top=0.90, bottom=0.12)
+
+    for idx, cluster_id in enumerate(sorted_cluster_ids[:n_clusters]):
+        if cluster_id not in cluster_data:
             continue
 
-        # Convert to numpy arrays
-        coords = np.array(coords)
-        node_values = np.array(node_values)
+        coords = cluster_data[cluster_id]['coords']
+        node_values = cluster_data[cluster_id]['values']
 
-        # Get value range for this cluster
-        min_val = node_values.min()
-        max_val = node_values.max()
+        print(f"  Processing {cluster_names.get(cluster_id, f'Cluster {cluster_id}')}: {len(coords)} regions")
 
-        print(f"    SHAP value range for {cluster_names[cluster_id]}: {min_val:.6f} - {max_val:.6f}")
-        print(f"    Global max SHAP across all clusters: {global_max_shap:.6f}")
+        # Create subplot
+        ax = fig.add_subplot(gs[idx, 0])
 
-        # Use percentile-based normalization to ensure full color range utilization
-        # This maps the data to use the full colormap while being robust to outliers
-        vmin = np.percentile(node_values, 5)   # 5th percentile
-        vmax = np.percentile(node_values, 95)  # 95th percentile
-
-        print(f"    Using percentile range for normalization: {vmin:.6f} - {vmax:.6f}")
-
-        # Normalize to 0-1 range using percentile bounds
-        if vmax > vmin:
-            node_values_norm = (node_values - vmin) / (vmax - vmin)
-            # Clip to [0, 1] range to handle values outside percentile bounds
-            node_values_norm = np.clip(node_values_norm, 0, 1)
-        else:
-            # If all values are the same, use relative position
-            node_values_norm = np.ones_like(node_values) * 0.5
-
-        print(f"    Normalized value range: {node_values_norm.min():.3f} - {node_values_norm.max():.3f}")
-
-        # Create subplot axes for this cluster
-        subplot_height = 1 / n_clusters
-        ax = plt.subplot2grid((n_clusters, 1), (idx, 0))
-
-        # Create subtitle with cluster info - include value range for context
-        subtitle = (f'{cluster_names[cluster_id]} (n={len(cluster_shap_data[cluster_id])} splits)\n'
-                   f'SHAP range: {min_val:.4f} - {max_val:.4f}')
-
-        # Plot glass brain on this subplot
+        # Plot glass brain
+        # display_mode='ortho' shows sagittal (L/R), coronal, and axial views
+        # Neurological convention: left hemisphere on left side of image
         display = niplot.plot_glass_brain(
-            None,  # No stat map, just markers
+            None,
             threshold=0,
             colorbar=False,
             plot_abs=False,
-            display_mode='lyrz',  # Left, Y, Right, Z views
-            title=subtitle,
+            display_mode='ortho',  # Standard orthogonal views: sagittal, coronal, axial
+            title=None,
             axes=ax
         )
 
-        # Manually compute colors and pass as array (not using cmap parameter at all)
-        import matplotlib.cm as cm
-        import matplotlib.colors as mcolors
+        # Compute colors using GLOBAL normalization
+        node_values_clipped = np.clip(node_values, global_min, global_max)
+        marker_colors = [cmap(norm(val))[:3] for val in node_values_clipped]
 
-        # Get the colormap and normalize
-        cmap = cm.get_cmap('hot_r')
-        norm = mcolors.Normalize(vmin=0, vmax=1)
-
-        # Create a ScalarMappable to map values to colors
-        sm = cm.ScalarMappable(cmap=cmap, norm=norm)
-
-        # Convert normalized node values to RGB tuples (0-255 range might work better)
-        # Try with actual RGB values in 0-1 range
-        marker_colors = [cmap(val)[:3] for val in node_values_norm]  # Get RGB only, skip alpha
-
-        min_color_idx = np.argmin(node_values_norm)
-        max_color_idx = np.argmax(node_values_norm)
-        print(f"    Applying {len(marker_colors)} markers")
-        print(f"    Min color (value={node_values_norm[min_color_idx]:.3f}): RGB={marker_colors[min_color_idx]}")
-        print(f"    Max color (value={node_values_norm[max_color_idx]:.3f}): RGB={marker_colors[max_color_idx]}")
-        print(f"    Sample mid color (value={node_values_norm[len(node_values_norm)//2]:.3f}): RGB={marker_colors[len(marker_colors)//2]}")
-
-        # Add all markers at once with precomputed individual colors
+        # Add markers
         display.add_markers(
             coords,
-            marker_color=marker_colors,  # Pass list of RGB tuples
-            marker_size=100,
-            alpha=0.85,
+            marker_color=marker_colors,
+            marker_size=70,
+            alpha=0.9,
             edgecolor='black',
-            linewidths=1.0
+            linewidths=0.5
         )
 
-    # Add overall title
-    fig.suptitle('Brain Region Importance - Cluster Comparison\n(Mean Absolute SHAP Values)',
-                 fontsize=16, fontweight='bold', y=0.98)
+        # Add cluster label
+        ax.text(0.5, 1.02, cluster_names.get(cluster_id, f'Cluster {cluster_id}'),
+                transform=ax.transAxes, fontsize=11, fontweight='bold',
+                ha='center', va='bottom')
 
-    # Create legend matching the hot_r colormap
-    legend_elements = [
-        Line2D([0], [0], marker='o', color='w', label='Low Importance',
-               markerfacecolor='#FFFF99', markersize=12, markeredgecolor='black', markeredgewidth=1.0),
-        Line2D([0], [0], marker='o', color='w', label='Medium Importance',
-               markerfacecolor='#FF9933', markersize=12, markeredgecolor='black', markeredgewidth=1.0),
-        Line2D([0], [0], marker='o', color='w', label='High Importance',
-               markerfacecolor='#CC0000', markersize=12, markeredgecolor='black', markeredgewidth=1.0),
-    ]
+        # Add L/R labels to clarify laterality (neurological convention)
+        ax.text(0.02, 0.5, 'L', transform=ax.transAxes, fontsize=9, fontweight='bold',
+                ha='left', va='center', color='gray')
+        ax.text(0.98, 0.5, 'R', transform=ax.transAxes, fontsize=9, fontweight='bold',
+                ha='right', va='center', color='gray')
 
-    # Add legend to the figure
-    fig.legend(handles=legend_elements, loc='lower center', ncol=3,
-               frameon=True, fontsize=11, bbox_to_anchor=(0.5, 0.01))
+    # Add main title
+    fig.suptitle('Mean Absolute SHAP Values by Cluster',
+                 fontsize=12, fontweight='bold', y=0.96)
 
-    # Save combined plot
-    plt.tight_layout(rect=[0, 0.03, 1, 0.97])  # Leave space for suptitle and legend
+    # Add colorbar at the bottom
+    cbar_ax = fig.add_axes([0.25, 0.05, 0.5, 0.02])
+    sm = cm.ScalarMappable(cmap=cmap, norm=norm)
+    sm.set_array([])
+    cbar = fig.colorbar(sm, cax=cbar_ax, orientation='horizontal')
+    cbar.set_label('Mean |SHAP|', fontsize=10)
+    cbar.ax.tick_params(labelsize=8)
+
+    # Save
     plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
 
@@ -1836,9 +1822,13 @@ def _map_features_to_brain_regions(feature_names, cluster_mean_shap):
         feature_lower = feature.lower().replace(' ', '_')
 
         # Try to match feature name to region coordinates
-        for region, coords in region_coords.items():
+        # Sort regions by length (longest first) to match more specific names first
+        # e.g., 'hippocampus_left' should match before 'hippocampus'
+        sorted_regions = sorted(region_coords.keys(), key=len, reverse=True)
+
+        for region in sorted_regions:
             if region in feature_lower:
-                mapped_regions[feature] = coords
+                mapped_regions[feature] = region_coords[region]
                 break
 
     return mapped_regions
@@ -2032,7 +2022,7 @@ def plot_pca_analysis_comparison(pca_results, save_path):
     ax1.set_xlabel('Principal Component', fontsize=12)
     ax1.set_ylabel('Explained Variance (Median ± Std)', fontsize=12, color='steelblue')
     ax1_twin.set_ylabel('Cumulative Explained Variance', fontsize=12, color='red')
-    ax1.set_title('PCA Explained Variance Across Components\n(Median over all splits)',
+    ax1.set_title('PCA Explained Variance by Component',
                   fontsize=14, fontweight='bold')
     ax1.tick_params(axis='y', labelcolor='steelblue')
     ax1_twin.tick_params(axis='y', labelcolor='red')
@@ -2123,7 +2113,7 @@ def plot_pca_analysis_comparison(pca_results, save_path):
 
     ax3.set_xlabel('Principal Component', fontsize=12)
     ax3.set_ylabel('Avg SHAP Importance of Top 10 Features', fontsize=12)
-    ax3.set_title('Predictive Importance Captured by Each PC\n(Higher = PC captures features important for prediction)',
+    ax3.set_title('Predictive Importance by Principal Component',
                   fontsize=14, fontweight='bold')
     ax3.set_xticks(x_pos)
     ax3.set_xticklabels(pc_names)
@@ -2165,17 +2155,17 @@ def plot_bic_elbow(bic_scores, save_path):
              marker='*', markersize=15, color='red',
              label=f'Optimal: {optimal_n_clusters} clusters')
 
-    plt.xlabel('Number of Clusters', fontsize=12)
-    plt.ylabel('BIC Score', fontsize=12)
-    plt.title('BIC Elbow Plot - All Training Data', fontsize=14)
-    plt.legend()
+    plt.xlabel('Number of Clusters', fontsize=11)
+    plt.ylabel('BIC Score', fontsize=11)
+    plt.title('BIC Elbow Plot - All Training Data', fontsize=14, fontweight='bold')
+    plt.legend(fontsize=10)
     plt.grid(True, alpha=0.3)
 
     # Set x-axis to show only integer values
     plt.xticks(n_clusters_range)
 
     plt.tight_layout()
-    plt.savefig(save_path, bbox_inches='tight')
+    plt.savefig(save_path, dpi=300, bbox_inches='tight')
     plt.close()
 
 
@@ -2200,9 +2190,10 @@ def plot_cluster_frequency_pie(cluster_labels, title, save_path):
         startangle=90,
         pctdistance=0.85
     )
-    plt.title(title, fontsize=16)
+    plt.title(title, fontsize=14, fontweight='bold')
     plt.axis('equal')
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -2231,27 +2222,79 @@ def plot_nested_confusion_pie(group1_cluster_labels, group2_cluster_labels,
     colors_main : list, optional
         Colors for main pie (2 colors). Default: ['#228833', '#ee6677']
     colors_sub : list, optional
-        Colors for sub pie (4+ colors). Default: ['#66ccee', '#4477aa', '#aa3377', '#c17da5']
+        Colors for sub pie (4+ colors). Default: lighter shades for Majority, darker for Minority
     """
-    # Count occurrences
-    group1_counts = group1_cluster_labels.value_counts()
-    group2_counts = group2_cluster_labels.value_counts()
+    # Count occurrences and sort by cluster name (alphabetically)
+    # This ensures "Majority Cluster" comes before "Minority Cluster"
+    group1_counts = group1_cluster_labels.value_counts().sort_index()
+    group2_counts = group2_cluster_labels.value_counts().sort_index()
 
-    # Calculate sizes
-    sizes_main = [len(group1_cluster_labels), len(group2_cluster_labels)]
-    sizes_sub = list(group1_counts.values) + list(group2_counts.values)
-
-    # Default colors
+    # Default colors for main pie (inner ring)
     if colors_main is None:
-        colors_main = ['#228833', '#ee6677']
-    if colors_sub is None:
-        colors_sub = ['#66ccee', '#4477aa', '#aa3377', '#c17da5']
+        colors_main = ['#228833', '#ee6677']  # Green for group1, red for group2
+
+    # Define color mapping based on cluster names (not position)
+    # Lighter colors for Majority, darker for Minority
+    color_map = {
+        'Majority Cluster': '#66ccee',  # Light blue
+        'Minority Cluster': '#4477aa',  # Dark blue
+    }
+
+    # Build the sizes and colors lists in the correct order
+    sizes_sub = []
+    colors_sub_list = []
+    legend_patches = [
+        mpatches.Patch(color=colors_main[0], label=group1_name),
+        mpatches.Patch(color=colors_main[1], label=group2_name),
+    ]
+
+    # Process group1 (TP or TN)
+    for cluster_name in sorted(group1_counts.index):
+        count = group1_counts[cluster_name]
+        sizes_sub.append(count)
+
+        # Assign color based on cluster name
+        if cluster_name in color_map:
+            color = color_map[cluster_name]
+        else:
+            # Fallback for non-standard cluster names
+            color = '#cccccc'
+
+        colors_sub_list.append(color)
+        legend_patches.append(
+            mpatches.Patch(color=color, label=f'{group1_name} - {cluster_name}')
+        )
+
+    # Process group2 (FP or FN) - use slightly different shades
+    color_map_group2 = {
+        'Majority Cluster': '#ee9999',  # Light pink/red
+        'Minority Cluster': '#cc6666',  # Darker pink/red
+    }
+
+    for cluster_name in sorted(group2_counts.index):
+        count = group2_counts[cluster_name]
+        sizes_sub.append(count)
+
+        # Assign color based on cluster name
+        if cluster_name in color_map_group2:
+            color = color_map_group2[cluster_name]
+        else:
+            # Fallback for non-standard cluster names
+            color = '#999999'
+
+        colors_sub_list.append(color)
+        legend_patches.append(
+            mpatches.Patch(color=color, label=f'{group2_name} - {cluster_name}')
+        )
+
+    # Calculate sizes for main pie
+    sizes_main = [len(group1_cluster_labels), len(group2_cluster_labels)]
 
     # Create figure
     plt.figure(figsize=(10, 8))
 
-    # Outer pie (subcategories)
-    plt.pie(sizes_sub, radius=1.2, colors=colors_sub,
+    # Outer pie (subcategories) - explicitly use our color list
+    plt.pie(sizes_sub, radius=1.2, colors=colors_sub_list,
             wedgeprops=dict(width=0.4, edgecolor='w'),
             autopct='%1.1f%%', pctdistance=0.85)
 
@@ -2260,29 +2303,12 @@ def plot_nested_confusion_pie(group1_cluster_labels, group2_cluster_labels,
             wedgeprops=dict(width=0.4, edgecolor='w'),
             autopct='%1.1f%%', pctdistance=0.7)
 
-    plt.title(title, fontsize=14)
+    plt.title(title, fontsize=14, fontweight='bold')
 
-    # Create legend
-    legend_patches = [
-        mpatches.Patch(color=colors_main[0], label=group1_name),
-        mpatches.Patch(color=colors_main[1], label=group2_name),
-    ]
-
-    # Add group1 subcategories
-    for i, cluster_name in enumerate(group1_counts.index):
-        legend_patches.append(
-            mpatches.Patch(color=colors_sub[i], label=f'{group1_name} - {cluster_name}')
-        )
-
-    # Add group2 subcategories (offset color index by number of group1 clusters)
-    for i, cluster_name in enumerate(group2_counts.index):
-        legend_patches.append(
-            mpatches.Patch(color=colors_sub[len(group1_counts) + i],
-                          label=f'{group2_name} - {cluster_name}')
-        )
-
-    plt.legend(handles=legend_patches, loc="best")
-    plt.savefig(save_path, bbox_inches="tight")
+    # Add legend
+    plt.legend(handles=legend_patches, loc="upper right", fontsize=10)
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -2438,9 +2464,10 @@ def plot_logistic_regression_coefficients(coefficients, feature_names, save_path
         bar.set_color(color_list[idx[:top_n][::-1][i]])
 
     plt.box(False)
-    plt.suptitle(f"Logistic Regression. Top {top_n} Coefficients.",
-                 fontsize=20, fontweight="normal")
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.suptitle(f"Logistic Regression: Top {top_n} Coefficients",
+                 fontsize=14, fontweight="bold")
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -2499,11 +2526,12 @@ def plot_tree_model_feature_importance(tree_models, feature_names, save_path, to
         plt.box(False)
 
     plt.suptitle(
-        f"Feature Importance for Tree Models. Top {top_n} Features.",
-        fontsize=20,
-        fontweight="normal",
+        f"Tree Model Feature Importance: Top {top_n} Features",
+        fontsize=14,
+        fontweight="bold",
     )
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -2556,12 +2584,12 @@ def plot_lime_explanations(lime_data_explanations, trained_models, feature_names
         axes[i].axis('off')
 
     plt.suptitle(
-        f"LIME Explanation for single test data instance. Top {top_n} Features",
-        fontsize=20,
-        fontweight="normal",
+        f"LIME Explanations: Top {top_n} Features",
+        fontsize=14,
+        fontweight="bold",
     )
     fig.tight_layout(rect=[0, 0.03, 1, 0.95])
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -2578,21 +2606,24 @@ def plot_lime_runtime(lime_explanation_time, save_path):
     """
     lx_df = pd.DataFrame(lime_explanation_time).sort_values("time")
 
-    fig, ax = plt.subplots(figsize=(22, 6))
+    fig, ax = plt.subplots(figsize=(11.7, 6))
     lx_df.plot(
         kind="line",
         x="model",
         y="time",
         ax=ax,
-        title="Runtime (seconds) for single test data instance LIME explanation",
+        title="Runtime (Seconds) for Single Test Data Instance LIME Explanation",
         legend=False
     )
-    ax.set_ylabel("Run time (seconds)")
-    ax.title.set_size(20)
+    ax.set_ylabel("Run Time (Seconds)", fontsize=11)
+    ax.set_xlabel("Model", fontsize=11)
+    ax.title.set_size(14)
+    ax.title.set_weight('bold')
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
 
 
@@ -2609,7 +2640,7 @@ def plot_lime_quality_check(lime_metrics, save_path):
     """
     lime_metrics_df = pd.DataFrame(lime_metrics)
 
-    fig, ax = plt.subplots(figsize=(22, 6))
+    fig, ax = plt.subplots(figsize=(11.7, 6))
     lime_metrics_df[["lime_class1", "actual_class1", "model"]].plot(
         kind="line",
         x="model",
@@ -2617,14 +2648,50 @@ def plot_lime_quality_check(lime_metrics, save_path):
         ax=ax,
         title="LIME Actual Prediction vs Local Prediction",
     )
-    ax.set_ylabel("Prediction Probability")
-    ax.title.set_size(20)
-    ax.legend(["LIME Local Prediction", "Actual Prediction"])
+    ax.set_ylabel("Prediction Probability", fontsize=11)
+    ax.set_xlabel("Model", fontsize=11)
+    ax.title.set_size(14)
+    ax.title.set_weight('bold')
+    ax.legend(["LIME Local Prediction", "Actual Prediction"], fontsize=10)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
 
-    plt.savefig(save_path, bbox_inches="tight")
+    plt.tight_layout()
+    plt.savefig(save_path, dpi=300, bbox_inches="tight")
     plt.close()
+
+
+def abbreviate_feature_name(feature_name):
+    """
+    Abbreviate feature names for better readability in plots.
+    Uses first letter of each word and ∇ (nabla) for 'gradient'.
+
+    Examples:
+    ---------
+    'hippocampus left' -> 'hl'
+    'gray matter temporal right' -> 'gmtr'
+    'lateral ventricle right gradient' -> 'lvr∇'
+    'fourth ventricle' -> 'fv'
+
+    Parameters:
+    -----------
+    feature_name : str
+        Full feature name
+
+    Returns:
+    --------
+    str : Abbreviated feature name
+    """
+    # Replace 'gradient' with the nabla symbol
+    name = feature_name.replace(' gradient', ' ∇')
+
+    # Split into words and take first letter of each
+    words = name.split()
+
+    # Special handling for nabla symbol
+    abbrev = ''.join([w[0] if w != '∇' else '∇' for w in words])
+
+    return abbrev
 
 
 def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save_path,
@@ -2668,8 +2735,9 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
     - Creates individual PDF files: pc_shap_subtype_1.pdf, pc_shap_subtype_2.pdf, etc.
     - Features selected per component by SHAP × |PC loading|
     - Different features may appear for different components
-    - Scatter plot shows relationship between loading and SHAP
-    - Bar plot shows component-specific importance ranking
+    - Scatter plot: Shows relationship between loading and SHAP with abbreviated labels
+    - Bar plot: Shows component-specific importance ranking with full feature names
+    - Abbreviations use first letter of each word + ∇ for gradient (e.g., 'hl' = 'hippocampus left')
     """
     if len(pca_results) == 0 or len(shap_results) == 0:
         print("Warning: No PCA or SHAP results provided")
@@ -2756,6 +2824,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
 
         # Extract data for plotting
         top_feature_names = [feature_names[i] for i in top_indices]
+        top_feature_names_abbrev = [abbreviate_feature_name(name) for name in top_feature_names]
         pc_loadings_abs = np.abs(median_pc_loadings[pc_idx, top_indices])
         shap_values = global_mean_shap_abs[top_indices]
         weighted_shap_values = weighted_shap[top_indices]
@@ -2776,7 +2845,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
         x_range = pc_loadings_abs.max() - pc_loadings_abs.min()
         y_range = shap_values.max() - shap_values.min()
 
-        for i, name in enumerate(top_feature_names):
+        for i, name_abbrev in enumerate(top_feature_names_abbrev):
             # Calculate relative position of point
             x_rel = (pc_loadings_abs[i] - pc_loadings_abs.min()) / x_range if x_range > 0 else 0.5
             y_rel = (shap_values[i] - shap_values.min()) / y_range if y_range > 0 else 0.5
@@ -2785,23 +2854,22 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
             # If point is on the right half, put label to the left; otherwise to the right
             if x_rel > 0.7:
                 # Point is far right, label to the left
-                xytext = (-60, 0)
+                xytext = (-10, 0)
                 ha = 'right'
             else:
-                # Point is left or center, label to the right
+                # Point is left or center, label to the right (directly beside)
                 xytext = (10, 0)
                 ha = 'left'
 
-            ax_scatter.annotate(name, (pc_loadings_abs[i], shap_values[i]),
+            ax_scatter.annotate(name_abbrev, (pc_loadings_abs[i], shap_values[i]),
                               xytext=xytext, textcoords='offset points',
-                              fontsize=8, ha=ha, va='center',
+                              fontsize=9, ha=ha, va='center',
                               bbox=dict(boxstyle='round,pad=0.3', facecolor='white',
                                        edgecolor='none', alpha=0.7))
 
         ax_scatter.set_xlabel('Absolute PC Loading', fontsize=11)
         ax_scatter.set_ylabel('Mean Absolute SHAP', fontsize=11)
-        ax_scatter.set_title(f'PC{pc_idx+1}: Feature Importance vs Component Loading\n'
-                           f'(Top {n_top_features} by Weighted SHAP, Explains {median_explained_var[pc_idx]:.1%} variance)',
+        ax_scatter.set_title(f'PC{pc_idx+1}: Feature Importance vs Component Loading',
                            fontsize=12, fontweight='bold')
         ax_scatter.grid(True, alpha=0.3)
 
@@ -2820,7 +2888,7 @@ def plot_pc_shap_subtype_analysis(pca_results, shap_results, feature_names, save
                    edgecolor='black', linewidth=0.5)
 
         ax_bar.set_yticks(y_pos)
-        ax_bar.set_yticklabels(sorted_names, fontsize=10)
+        ax_bar.set_yticklabels(sorted_names, fontsize=10)  # Use full names in bar plot
         ax_bar.invert_yaxis()  # Highest at top
         ax_bar.set_xlabel('Weighted SHAP (SHAP × |PC Loading|)', fontsize=11)
         ax_bar.set_title(f'PC{pc_idx+1}: Component-Specific Importance Ranking',
@@ -3164,8 +3232,7 @@ def plot_global_methods_comparison(
 
     # Title
     ax.set_title(
-        'Feature Importance Comparison Across Methods\n'
-        f'Ridge Plot Showing Distribution Across {len(df["split"].unique())} Splits',
+        'Feature Importance Comparison Across Methods',
         fontsize=14,
         fontweight='bold',
         pad=20

@@ -210,6 +210,7 @@ def perform_clustering(
         shap_idx, plots_dir,
         sample_type='positive',
         label_name='Positive (pMCI)',
+        relabel_mapping=relabel_mapping,
         verbose=verbose
     )
 
@@ -254,7 +255,7 @@ def _create_frequency_plots(
     train_predictions, test_predictions,
     best_gmm, gmm_to_subtype_mapping,
     shap_idx, plots_dir,
-    sample_type, label_name, verbose
+    sample_type, label_name, relabel_mapping, verbose
 ):
     """
     Create frequency plots for positive or negative samples.
@@ -284,7 +285,9 @@ def _create_frequency_plots(
             cm_pair, scaled_train_data, shap_values_train,
             train_predictions, train_labels, best_gmm, shap_idx
         )
-        cm_data_train[cm_name] = {'cluster': cluster, 'idxs': idxs}
+        # Apply relabeling to cluster predictions
+        cluster_relabeled = np.array([relabel_mapping[c] for c in cluster])
+        cm_data_train[cm_name] = {'cluster': cluster_relabeled, 'idxs': idxs}
 
     # Plot train cluster frequencies
     train_cluster_labels = pd.Series(
@@ -329,7 +332,9 @@ def _create_frequency_plots(
             cm_pair, scaled_test_data, shap_values_test,
             test_predictions, test_labels, best_gmm, shap_idx
         )
-        cm_data_test[cm_name] = {'cluster': cluster, 'idxs': idxs}
+        # Apply relabeling to cluster predictions
+        cluster_relabeled = np.array([relabel_mapping[c] for c in cluster])
+        cm_data_test[cm_name] = {'cluster': cluster_relabeled, 'idxs': idxs}
 
     # Plot test cluster frequencies
     test_cluster_labels = pd.Series(
