@@ -1,6 +1,9 @@
 # Data directory (contains restricted ADNI medical data)
 data/
 
+# Claude Code settings
+.claude/
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
